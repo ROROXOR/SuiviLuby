@@ -10,7 +10,12 @@ from typing import Any, Sequence
 
 from src.collector_trends import CollectionResult
 from src.config import DB_PATH, today_iso
-from src.db import Item, get_active_items, insert_attention_snapshots_bulk
+from src.db import (
+    Item,
+    attention_snapshot_exists,
+    get_active_items,
+    insert_attention_snapshots_bulk,
+)
 
 logger = logging.getLogger("suiviluby.youtube")
 
@@ -83,6 +88,7 @@ def collect_youtube(
     items: Sequence[Item] | None = None,
     collected_at: str | None = None,
     dry_run: bool = False,
+    skip_existing: bool = True,
     api_key: str | None = None,
     client: Any | None = None,
     lookback_days: int = 7,
@@ -114,6 +120,16 @@ def collect_youtube(
     total_quota = 0
     for item in active_items:
         if not item.youtube_query:
+            result.skipped += 1
+            continue
+
+        if skip_existing and attention_snapshot_exists(
+            collected_at=ts,
+            item_id=item.item_id,
+            platform="youtube",
+            db_path=db_path,
+        ):
+            logger.info("[YouTube] %s déjà collecté le %s — ignoré.", item.item_id, ts)
             result.skipped += 1
             continue
 

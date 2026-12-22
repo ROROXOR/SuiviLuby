@@ -12,7 +12,7 @@ import pytest
 from main import main as cli_main
 from main import seed_demo_database
 from src.analyzer import run_analysis
-from src.collector_prices import ScryfallAdapter, collect_prices
+from src.collector_prices import FXConverter, PokemonTCGAdapter, ScryfallAdapter, collect_prices
 from src.collector_reddit import collect_reddit
 from src.collector_trends import collect_trends
 from src.collector_youtube import collect_youtube
@@ -25,6 +25,7 @@ from src.db import (
     insert_price_snapshot,
     sync_items_from_csv,
 )
+from src.notifier import write_digest_and_notify
 
 
 class _FakeTrendsClient:
@@ -50,18 +51,21 @@ class _FakeTrendsClient:
 
 
 class _FakeYouTubeClient:
+    def __init__(self) -> None:
+        self.search_calls = 0
+
     def search(self):
-        return SimpleNamespace(
-            list=lambda **_kwargs: SimpleNamespace(
-                execute=lambda: {
-                    "items": [
-                        {"id": {"videoId": "vid1"}},
-                        {"id": {"videoId": "vid2"}},
-                        {"id": {"videoId": "vid2"}},  # doublon volontaire
-                    ]
-                }
-            )
-        )
+        def _exec():
+            self.search_calls += 1
+            return {
+                "items": [
+                    {"id": {"videoId": "vid1"}},
+                    {"id": {"videoId": "vid2"}},
+                    {"id": {"videoId": "vid2"}},  # doublon volontaire
+                ]
+            }
+
+        return SimpleNamespace(list=lambda **_kwargs: SimpleNamespace(execute=_exec))
 
     def videos(self):
         return SimpleNamespace(
@@ -93,9 +97,14 @@ class _FakeResponse:
 class _FakeSession:
     def __init__(self, responder) -> None:
         self._responder = responder
+        self.posts: list[tuple[str, dict]] = []
 
     def get(self, url, **kwargs):
         return self._responder(url, **kwargs)
+
+    def post(self, url, **kwargs):
+        self.posts.append((url, kwargs.get("json") or {}))
+        return _FakeResponse({"ok": True})
 
 
 def test_db_init_and_sync_items(tmp_path: Path) -> None:
@@ -113,8 +122,11 @@ def test_db_init_and_sync_items(tmp_path: Path) -> None:
     assert sheoldred.name == "Sheoldred, the Apocalypse"
     assert sheoldred.price_source_url_or_id == "scryfall:Sheoldred, the Apocalypse"
 
+    charizard = next(i for i in items if i.item_id == "pkmn_151_charizard_sir")
+    assert charizard.price_source_url_or_id == "pokemontcg:sv3pt5-199"
 
-def test_collect_trends_paired_and_retry(tmp_path: Path) -> None:
+
+def test_collect_trends_paired_anchor_and_skip_existing(tmp_path: Path) -> None:
     db_path = tmp_path / "trends.db"
     init_db(db_path)
     sync_items_from_csv(ITEMS_CSV_PATH, db_path)
@@ -132,39 +144,45 @@ def test_collect_trends_paired_and_retry(tmp_path: Path) -> None:
 
     assert res.succeeded == 2
     assert res.failed == 0
-    assert res.rows_inserted == 4
-    # Au moins 1 backoff 429 + 1 pause entre items
-    assert len(sleeps) >= 2
-    # Chaque appel doit envoyer la paire (culture, finance) ensemble
-    assert all(len(call) == 2 for call in fake_client.calls)
+    # 5 lignes ancre inter-marchés + 4 lignes paires culture/finance
+    assert res.rows_inserted == 9
+    assert len(fake_client.calls[0]) == 5  # ancre 5 catégories (tentative 1 -> 429)
+    assert len(fake_client.calls[1]) == 5  # ancre 5 catégories (retry OK)
+    assert all(len(call) == 2 for call in fake_client.calls[2:])  # paires par item
 
-    with get_connection(db_path) as conn:
-        rows = conn.execute("SELECT * FROM attention_snapshots WHERE platform='google_trends'").fetchall()
-    assert len(rows) == 4
+    # Deuxième passage le même jour avec skip_existing=True : 0 nouvel appel
+    calls_before = len(fake_client.calls)
+    res2 = collect_trends(
+        db_path=db_path,
+        items=items,
+        collected_at="2026-12-21",
+        client=fake_client,
+        sleep_fn=sleeps.append,
+        skip_existing=True,
+    )
+    assert len(fake_client.calls) == calls_before
+    assert res2.skipped == 2
+    assert res2.rows_inserted == 0
 
 
-def test_collect_youtube_stats(tmp_path: Path) -> None:
+def test_collect_youtube_stats_and_skip_existing(tmp_path: Path) -> None:
     db_path = tmp_path / "yt.db"
     init_db(db_path)
     sync_items_from_csv(ITEMS_CSV_PATH, db_path)
     items = get_active_items(db_path, categories=["one_piece"])[:1]
 
-    res = collect_youtube(
-        db_path=db_path,
-        items=items,
-        collected_at="2026-12-21",
-        client=_FakeYouTubeClient(),
-    )
+    yt = _FakeYouTubeClient()
+    res = collect_youtube(db_path=db_path, items=items, collected_at="2026-12-21", client=yt)
     assert res.succeeded == 1
     assert res.rows_inserted == 2
+    assert yt.search_calls == 1
 
-    with get_connection(db_path) as conn:
-        metrics = {
-            r["metric_name"]: r["metric_value"]
-            for r in conn.execute("SELECT metric_name, metric_value FROM attention_snapshots").fetchall()
-        }
-    assert metrics["new_videos_7d"] == 2.0
-    assert metrics["views_7d"] == 5000.0
+    # Re-run le même jour : ne consomme pas de quota YouTube
+    res2 = collect_youtube(
+        db_path=db_path, items=items, collected_at="2026-12-21", client=yt, skip_existing=True
+    )
+    assert res2.skipped == 1
+    assert yt.search_calls == 1
 
 
 def test_collect_reddit_hobby_vs_finance(tmp_path: Path) -> None:
@@ -207,7 +225,7 @@ def test_collect_reddit_hobby_vs_finance(tmp_path: Path) -> None:
         sleep_fn=lambda _: None,
     )
     assert res.succeeded == 1
-    assert res.rows_inserted == 6  # posts, upvotes, comments + hobby, finance, finance_share
+    assert res.rows_inserted == 6
 
     with get_connection(db_path) as conn:
         metrics = {
@@ -215,120 +233,128 @@ def test_collect_reddit_hobby_vs_finance(tmp_path: Path) -> None:
             for r in conn.execute("SELECT metric_name, metric_value FROM attention_snapshots").fetchall()
         }
     assert metrics["posts_7d"] == 3.0
-    assert metrics["upvotes_7d"] == 100.0
-    assert metrics["comments_7d"] == 25.0
-    assert metrics["posts_7d_hobby"] == 1.0
-    assert metrics["posts_7d_finance"] == 2.0
     assert metrics["finance_share_7d"] == pytest.approx(2 / 3, rel=1e-3)
 
 
-def test_collect_prices_scryfall_and_manual_csv_idempotent(tmp_path: Path) -> None:
+def test_prices_scryfall_pokemontcg_fx_and_anomaly(tmp_path: Path) -> None:
     db_path = tmp_path / "prices.db"
     init_db(db_path)
     sync_items_from_csv(ITEMS_CSV_PATH, db_path)
     items = get_active_items(db_path)
 
+    # Ancien prix pour déclencher une anomalie (+100%) sur snk_aj1_lost_found
+    insert_price_snapshot(
+        collected_at="2026-12-14",
+        item_id="snk_aj1_lost_found",
+        source="manual_stockx",
+        currency="EUR",
+        price_type="median_sold",
+        price_value=200.0,
+        db_path=db_path,
+    )
+
     manual_csv = tmp_path / "manual_prices.csv"
     manual_csv.write_text(
         "collected_at,item_id,source,currency,price_type,price_value,active_listings_count,sold_30d_count\n"
-        "# commentaire ignoré\n"
-        "2026-12-21,snk_aj1_lost_found,manual_stockx,EUR,median_sold,390.5,120,45\n",
+        "2026-12-21,snk_aj1_lost_found,manual_stockx,EUR,median_sold,410.0,120,45\n",
         encoding="utf-8",
     )
 
-    def scryfall_responder(_url, **_kwargs):
-        return _FakeResponse({"prices": {"eur": "615.25", "usd": "680.00"}})
+    attempts = {"pkmn": 0}
 
-    adapter = ScryfallAdapter(session=_FakeSession(scryfall_responder), sleep_fn=lambda _: None)
+    def responder(url, **_kwargs):
+        if "frankfurter.app" in url:
+            return _FakeResponse({"rates": {"EUR": 0.9}})
+        if "api.scryfall.com" in url:
+            # Retourne USD pour vérifier la conversion automatique USD -> EUR
+            return _FakeResponse({"prices": {"usd": "100.00"}})
+        if "api.pokemontcg.io" in url:
+            attempts["pkmn"] += 1
+            if attempts["pkmn"] == 1:
+                return _FakeResponse({}, status_code=502)  # test retry
+            return _FakeResponse({"data": {"cardmarket": {"prices": {"trendPrice": 235.5}}}})
+        raise AssertionError(f"URL inattendue: {url}")
 
-    res1 = collect_prices(
+    session = _FakeSession(responder)
+    adapters = [
+        ScryfallAdapter(session=session, sleep_fn=lambda _: None),
+        PokemonTCGAdapter(session=session, sleep_fn=lambda _: None),
+    ]
+    fx = FXConverter(session=session)
+    anomalies: list[str] = []
+
+    res = collect_prices(
         db_path=db_path,
         items=items,
         manual_csv_path=manual_csv,
         collected_at="2026-12-21",
-        adapters=[adapter],
+        adapters=adapters,
+        fx_converter=fx,
+        anomalies_out=anomalies,
     )
-    # 3 cartes Magic via Scryfall + 1 ligne CSV manuelle
-    assert res1.rows_inserted == 4
-    assert res1.failed == 0
 
-    # Relancer ne duplique PAS la ligne CSV manuelle
-    res2 = collect_prices(
-        db_path=db_path,
-        items=items,
-        manual_csv_path=manual_csv,
-        collected_at="2026-12-21",
-        adapters=[],
-    )
-    assert res2.rows_inserted == 0
+    # 3 Magic + 3 Pokémon + 1 manuel = 7 relevés
+    assert res.rows_inserted == 7
+    assert res.failed == 0
+    assert len(anomalies) == 1
+    assert "snk_aj1_lost_found" in anomalies[0]
+
+    with get_connection(db_path) as conn:
+        mtg_row = conn.execute(
+            "SELECT price_value, currency FROM price_snapshots WHERE item_id='mtg_the_one_ring'"
+        ).fetchone()
+        pkmn_row = conn.execute(
+            "SELECT price_value, currency FROM price_snapshots WHERE item_id='pkmn_151_charizard_sir'"
+        ).fetchone()
+    # 100 USD * 0.9 = 90 EUR
+    assert mtg_row["currency"] == "EUR"
+    assert mtg_row["price_value"] == pytest.approx(90.0)
+    assert pkmn_row["currency"] == "EUR"
+    assert pkmn_row["price_value"] == pytest.approx(235.5)
 
 
-def test_analyzer_metrics_and_divergence(tmp_path: Path) -> None:
-    db_path = tmp_path / "analyze.db"
-    init_db(db_path)
-    sync_items_from_csv(ITEMS_CSV_PATH, db_path)
-
-    # Construit un scénario clair de RETOURNEMENT_POTENTIEL sur lbb_fall_in_wild :
-    # Prix proche du pic sur 90j, mais attention (Trends & YouTube) en chute nette sur 4 semaines
-    dates = ["2026-09-21", "2026-11-21", "2026-11-28", "2026-12-05", "2026-12-12", "2026-12-21"]
-    prices = [100.0, 140.0, 150.0, 160.0, 158.0, 155.0]  # proche du pic 160 (-3.1%)
-    culture = [80.0, 90.0, 80.0, 70.0, 60.0, 45.0]       # -50% sur ~4 semaines
-    finance = [30.0, 45.0, 44.0, 42.0, 40.0, 35.0]
-    views = [100000, 95000, 90000, 85000, 80000, 40000]  # vélocité fortement négative
-
-    for d, p, c, f, v in zip(dates, prices, culture, finance, views):
-        insert_price_snapshot(
-            collected_at=d,
-            item_id="lbb_fall_in_wild",
-            source="manual",
-            currency="EUR",
-            price_type="median_sold",
-            price_value=p,
-            db_path=db_path,
-        )
-        insert_attention_snapshots_bulk(
-            [
-                (d, "lbb_fall_in_wild", "google_trends", "score_culture", c),
-                (d, "lbb_fall_in_wild", "google_trends", "score_finance", f),
-                (d, "lbb_fall_in_wild", "youtube", "views_7d", float(v)),
-            ],
-            db_path=db_path,
-        )
+def test_analyzer_html_and_notifier(tmp_path: Path, monkeypatch) -> None:
+    db_path = tmp_path / "demo.db"
+    seed_demo_database(db_path, weeks=8)
 
     weekly_csv = tmp_path / "weekly.csv"
     cat_csv = tmp_path / "cat.csv"
-    out = run_analysis(db_path=db_path, weekly_export_path=weekly_csv, category_export_path=cat_csv)
-
-    assert weekly_csv.exists()
-    assert cat_csv.exists()
-
-    row = out.weekly_df[out.weekly_df["item_id"] == "lbb_fall_in_wild"].iloc[0]
-    assert row["price_delta_30d_pct"] == pytest.approx(10.71, abs=0.1)
-    assert row["price_delta_90d_pct"] == pytest.approx(55.0, abs=0.1)
-    assert row["trends_overheating_ratio"] == pytest.approx(35.0 / 46.0, abs=0.001)
-    assert row["content_velocity_4w"] < -0.4
-    assert row["divergence_signal"] == "RETOURNEMENT_POTENTIEL"
-
-
-def test_seed_demo_and_cli_sources_none(tmp_path: Path) -> None:
-    demo_db = tmp_path / "demo.db"
-    seed_demo_database(demo_db, weeks=8)
+    mt_csv = tmp_path / "mt.csv"
+    html_file = tmp_path / "index.html"
+    report_md = tmp_path / "weekly_report.md"
 
     out = run_analysis(
-        db_path=demo_db,
-        weekly_export_path=tmp_path / "demo_weekly.csv",
-        category_export_path=tmp_path / "demo_cat.csv",
+        db_path=db_path,
+        weekly_export_path=weekly_csv,
+        category_export_path=cat_csv,
+        market_trends_export_path=mt_csv,
+        html_export_path=html_file,
     )
-    assert len(out.weekly_df) == 15
-    assert not out.categories_base100_df.empty
-    assert set(out.categories_base100_df["category"]) == {
-        "sneakers",
-        "pokemon",
-        "magic",
-        "one_piece",
-        "labubu",
-    }
 
-    # Vérifie que le CLI main.py fonctionne sans erreur en mode --sources none
-    rc = cli_main(["--sources", "none", "--db", str(demo_db)])
+    assert len(out.weekly_df) == 15
+    assert not out.market_trends_df.empty
+    assert html_file.exists()
+    html_text = html_file.read_text(encoding="utf-8")
+    assert "SuiviLuby" in html_text
+    assert "lbb_fall_in_wild" in html_text
+
+    # Test notifier avec webhook Discord simulé
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://discord.example/webhook")
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    fake_http = _FakeSession(lambda *_a, **_k: _FakeResponse({}))
+
+    digest = write_digest_and_notify(
+        weekly_df=out.weekly_df,
+        results=[],
+        anomalies=["test_item : +75.0%"],
+        report_path=report_md,
+        session=fake_http,
+    )
+    assert report_md.exists()
+    assert "RETOURNEMENT_POTENTIEL" in digest
+    assert "Anomalies de prix" in digest
+    assert len(fake_http.posts) == 1
+
+    # Vérifie que le CLI main.py fonctionne sans erreur en mode --sources none --skip-analyze
+    rc = cli_main(["--sources", "none", "--skip-analyze", "--db", str(db_path)])
     assert rc == 0

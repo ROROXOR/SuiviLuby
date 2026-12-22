@@ -9,7 +9,13 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.config import CATEGORY_EXPORT_PATH, DB_PATH, WEEKLY_EXPORT_PATH
+from src.config import (
+    CATEGORY_EXPORT_PATH,
+    DB_PATH,
+    HTML_REPORT_PATH,
+    MARKET_TRENDS_EXPORT_PATH,
+    WEEKLY_EXPORT_PATH,
+)
 from src.db import get_connection
 
 logger = logging.getLogger("suiviluby.analyzer")
@@ -19,11 +25,16 @@ logger = logging.getLogger("suiviluby.analyzer")
 class AnalysisOutput:
     weekly_df: pd.DataFrame
     categories_base100_df: pd.DataFrame
+    market_trends_df: pd.DataFrame
     weekly_csv_path: Path
     categories_csv_path: Path
+    market_trends_csv_path: Path
+    html_report_path: Path | None = None
 
 
-def _load_tables(db_path: Path | str) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def _load_tables(
+    db_path: Path | str,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     with get_connection(db_path) as conn:
         items_df = pd.read_sql_query("SELECT * FROM items WHERE active = 1 ORDER BY category, item_id", conn)
         prices_df = pd.read_sql_query(
@@ -54,13 +65,30 @@ def _load_tables(db_path: Path | str) -> tuple[pd.DataFrame, pd.DataFrame, pd.Da
             """,
             conn,
         )
+        try:
+            market_trends_df = pd.read_sql_query(
+                """
+                SELECT m.*
+                FROM market_trends_snapshots m
+                INNER JOIN (
+                    SELECT category, collected_at, MAX(id) AS max_id
+                    FROM market_trends_snapshots
+                    WHERE score IS NOT NULL
+                    GROUP BY category, collected_at
+                ) latest ON m.id = latest.max_id
+                ORDER BY m.collected_at, m.category
+                """,
+                conn,
+            )
+        except Exception:  # noqa: BLE001 — compatibilité anciennes bases SQLite
+            market_trends_df = pd.DataFrame(columns=["id", "collected_at", "category", "query", "score"])
 
     if not prices_df.empty:
         prices_df["collected_dt"] = pd.to_datetime(prices_df["collected_at"])
     if not attention_df.empty:
         attention_df["collected_dt"] = pd.to_datetime(attention_df["collected_at"])
 
-    return items_df, prices_df, attention_df
+    return items_df, prices_df, attention_df, market_trends_df
 
 
 def _value_near_offset(
@@ -393,31 +421,53 @@ def run_analysis(
     db_path: Path | str = DB_PATH,
     weekly_export_path: Path | str = WEEKLY_EXPORT_PATH,
     category_export_path: Path | str = CATEGORY_EXPORT_PATH,
+    market_trends_export_path: Path | str = MARKET_TRENDS_EXPORT_PATH,
+    html_export_path: Path | str | None = HTML_REPORT_PATH,
 ) -> AnalysisOutput:
-    """Calcule tous les indicateurs et génère les exports CSV dans data/."""
-    items_df, prices_df, attention_df = _load_tables(db_path)
+    """Calcule tous les indicateurs et génère les exports CSV + HTML statique."""
+    from src.html_report import generate_html_dashboard
+
+    items_df, prices_df, attention_df, market_trends_df = _load_tables(db_path)
 
     weekly_df = build_weekly_item_report(items_df, prices_df, attention_df)
     cat_df = build_category_base100_series(items_df, prices_df, attention_df)
 
     weekly_path = Path(weekly_export_path)
     category_path = Path(category_export_path)
+    market_path = Path(market_trends_export_path)
     weekly_path.parent.mkdir(parents=True, exist_ok=True)
     category_path.parent.mkdir(parents=True, exist_ok=True)
+    market_path.parent.mkdir(parents=True, exist_ok=True)
 
     weekly_df.to_csv(weekly_path, index=False, encoding="utf-8")
     cat_df.to_csv(category_path, index=False, encoding="utf-8")
+    market_trends_df.to_csv(market_path, index=False, encoding="utf-8")
+
+    html_path: Path | None = None
+    if html_export_path is not None:
+        html_path = generate_html_dashboard(
+            weekly_df=weekly_df,
+            categories_base100_df=cat_df,
+            market_trends_df=market_trends_df,
+            prices_df=prices_df,
+            attention_df=attention_df,
+            output_path=html_export_path,
+        )
 
     logger.info(
-        "[Analyzer] Exports générés : %s (%d items) & %s (%d lignes)",
+        "[Analyzer] Exports générés : %s (%d items), %s (%d lignes), HTML=%s",
         weekly_path,
         len(weekly_df),
         category_path,
         len(cat_df),
+        html_path,
     )
     return AnalysisOutput(
         weekly_df=weekly_df,
         categories_base100_df=cat_df,
+        market_trends_df=market_trends_df,
         weekly_csv_path=weekly_path,
         categories_csv_path=category_path,
+        market_trends_csv_path=market_path,
+        html_report_path=html_path,
     )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import date, timezone, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 try:
@@ -16,6 +16,7 @@ except ImportError:  # pragma: no cover - fallback léger si python-dotenv absen
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = PROJECT_ROOT / "config"
 DATA_DIR = PROJECT_ROOT / "data"
+DOCS_DIR = PROJECT_ROOT / "docs"
 
 ITEMS_CSV_PATH = CONFIG_DIR / "items.csv"
 MANUAL_PRICES_CSV_PATH = CONFIG_DIR / "manual_prices.csv"
@@ -24,6 +25,9 @@ ENV_PATH = CONFIG_DIR / ".env"
 DB_PATH = DATA_DIR / "hype_tracker.db"
 WEEKLY_EXPORT_PATH = DATA_DIR / "dashboard_weekly.csv"
 CATEGORY_EXPORT_PATH = DATA_DIR / "dashboard_categories_base100.csv"
+MARKET_TRENDS_EXPORT_PATH = DATA_DIR / "dashboard_market_trends.csv"
+WEEKLY_REPORT_PATH = DATA_DIR / "weekly_report.md"
+HTML_REPORT_PATH = DOCS_DIR / "index.html"
 LOG_PATH = DATA_DIR / "observatory.log"
 
 

@@ -2,9 +2,9 @@ item_id,category,name,tier,trend_query_culture,trend_query_finance,youtube_query
 snk_aj1_lost_found,sneakers,Air Jordan 1 Lost & Found,blue_chip,Air Jordan 1 Lost and Found,resell Jordan 1 Lost and Found,Jordan 1 Lost and Found,Sneakers,manual,1
 snk_dunk_panda,sneakers,Nike Dunk Low Panda,retail_proxy,Nike Dunk Low Panda,resell Dunk Low Panda,Nike Dunk Low Panda,Sneakers,manual,1
 snk_asics_kayano14,sneakers,ASICS Gel-Kayano 14,hype,ASICS Gel-Kayano 14,resell ASICS Gel-Kayano 14,ASICS Gel-Kayano 14,Sneakers,manual,1
-pkmn_151_charizard_sir,pokemon,Dracaufeu 151 SIR,hype,Charizard 151 SIR,Charizard 151 price,Charizard 151 SIR Pokemon,pokemoncardcollectors|PokeInvesting,manual,1
-pkmn_umbreon_vmax_alt,pokemon,Noctali VMAX Alt,blue_chip,Umbreon VMAX Alt Art,Umbreon VMAX price,Umbreon VMAX Moonbreon,pokemoncardcollectors|PokeInvesting,manual,1
-pkmn_base_charizard,pokemon,Dracaufeu Set de Base,blue_chip,Base Set Charizard,Base Set Charizard price,Base Set Charizard Pokemon,pokemoncardcollectors|PokeInvesting,manual,1
+pkmn_151_charizard_sir,pokemon,Dracaufeu 151 SIR,hype,Charizard 151 SIR,Charizard 151 price,Charizard 151 SIR Pokemon,pokemoncardcollectors|PokeInvesting,pokemontcg:sv3pt5-199,1
+pkmn_umbreon_vmax_alt,pokemon,Noctali VMAX Alt,blue_chip,Umbreon VMAX Alt Art,Umbreon VMAX price,Umbreon VMAX Moonbreon,pokemoncardcollectors|PokeInvesting,pokemontcg:swsh7-215,1
+pkmn_base_charizard,pokemon,Dracaufeu Set de Base,blue_chip,Base Set Charizard,Base Set Charizard price,Base Set Charizard Pokemon,pokemoncardcollectors|PokeInvesting,pokemontcg:base1-4,1
 mtg_underground_sea,magic,Underground Sea,blue_chip,MTG Underground Sea,Underground Sea price,Underground Sea MTG,MagicTCG|mtgfinance,scryfall:Underground Sea|3ed,1
 mtg_the_one_ring,magic,The One Ring,hype,MTG The One Ring,The One Ring MTG price,The One Ring MTG,MagicTCG|mtgfinance,scryfall:The One Ring,1
 mtg_sheoldred_apocalypse,magic,"Sheoldred, the Apocalypse",retail_proxy,Sheoldred the Apocalypse,Sheoldred the Apocalypse price,Sheoldred the Apocalypse MTG,MagicTCG|mtgfinance,"scryfall:Sheoldred, the Apocalypse",1

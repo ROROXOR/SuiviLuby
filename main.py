@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import logging
 import math
 import random
 import sys
@@ -13,15 +12,22 @@ from pathlib import Path
 from src.analyzer import run_analysis
 from src.collector_prices import collect_prices
 from src.collector_reddit import collect_reddit
-from src.collector_trends import CollectionResult, collect_trends
+from src.collector_trends import (
+    DEFAULT_MARKET_ANCHOR_QUERIES,
+    CollectionResult,
+    collect_trends,
+)
 from src.collector_youtube import collect_youtube
 from src.config import (
     CATEGORY_EXPORT_PATH,
     DATA_DIR,
     DB_PATH,
+    HTML_REPORT_PATH,
     ITEMS_CSV_PATH,
     MANUAL_PRICES_CSV_PATH,
+    MARKET_TRENDS_EXPORT_PATH,
     WEEKLY_EXPORT_PATH,
+    WEEKLY_REPORT_PATH,
     load_environment,
     setup_logging,
 )
@@ -29,15 +35,17 @@ from src.db import (
     get_active_items,
     init_db,
     insert_attention_snapshots_bulk,
+    insert_market_trends_bulk,
     insert_price_snapshot,
     sync_items_from_csv,
 )
+from src.notifier import write_digest_and_notify
 
 ALL_SOURCES = ("trends", "youtube", "reddit", "prices")
 
 
 def seed_demo_database(demo_db_path: Path, weeks: int = 10) -> None:
-    """Génère une base SQLite de démonstration sur N semaines pour tester le dashboard."""
+    """Génère une base SQLite de démonstration sur N semaines pour tester les dashboards."""
     if demo_db_path.exists():
         demo_db_path.unlink()
 
@@ -54,6 +62,31 @@ def seed_demo_database(demo_db_path: Path, weeks: int = 10) -> None:
         "one_piece": (240.0, 2400.0),
         "labubu": (30.0, 210.0),
     }
+    market_baselines = {
+        "sneakers": 72.0,
+        "pokemon": 86.0,
+        "magic": 44.0,
+        "one_piece": 38.0,
+        "labubu": 62.0,
+    }
+
+    # Part de voix inter-marchés simulée
+    market_rows: list[tuple[str, str, str, float]] = []
+    for w in range(weeks):
+        snap_date = (today - timedelta(days=(weeks - 1 - w) * 7)).isoformat()
+        progress = w / max(1, weeks - 1)
+        for cat, query in DEFAULT_MARKET_ANCHOR_QUERIES.items():
+            base = market_baselines[cat]
+            drift = {
+                "labubu": -18.0 * progress,
+                "one_piece": 16.0 * progress,
+                "pokemon": 10.0 * progress,
+                "sneakers": -8.0 * progress,
+                "magic": 2.0 * progress,
+            }[cat]
+            score = round(max(5.0, min(100.0, base + drift + rng.uniform(-3.0, 3.0))), 2)
+            market_rows.append((snap_date, cat, query, score))
+    insert_market_trends_bulk(market_rows, db_path=demo_db_path)
 
     for item in items:
         low, high = base_prices.get(item.category, (50.0, 300.0))
@@ -62,33 +95,27 @@ def seed_demo_database(demo_db_path: Path, weeks: int = 10) -> None:
         base_views = rng.uniform(15_000, 180_000)
         base_posts = rng.uniform(8, 55)
 
-        # Profil simulé par catégorie pour illustrer divergence / expansion / surchauffe
         for w in range(weeks):
             snap_date = (today - timedelta(days=(weeks - 1 - w) * 7)).isoformat()
             progress = w / max(1, weeks - 1)
 
             if item.category == "labubu":
-                # Attention qui baisse en fin de période alors que le prix reste proche du pic
                 price_mult = 1.0 + 0.35 * math.sin(progress * math.pi * 0.65)
                 att_mult = 1.25 - 0.55 * progress
                 fin_ratio = 0.45 + 0.35 * progress
             elif item.category == "one_piece":
-                # Surchauffe spéculative forte
                 price_mult = 1.0 + 0.30 * progress
                 att_mult = 1.0 + 0.45 * progress
                 fin_ratio = 0.55 + 0.30 * progress
             elif item.category == "pokemon":
-                # Expansion régulière
                 price_mult = 1.0 + 0.18 * progress
                 att_mult = 1.0 + 0.25 * progress
                 fin_ratio = 0.35 + 0.10 * progress
             elif item.category == "sneakers":
-                # Refroidissement doux
                 price_mult = 1.0 - 0.12 * progress
                 att_mult = 1.0 - 0.22 * progress
                 fin_ratio = 0.30
             else:
-                # Magic stable / blue-chip
                 price_mult = 1.0 + 0.06 * progress + rng.uniform(-0.02, 0.02)
                 att_mult = 1.0 + rng.uniform(-0.08, 0.08)
                 fin_ratio = 0.25
@@ -127,7 +154,7 @@ def seed_demo_database(demo_db_path: Path, weeks: int = 10) -> None:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="SuiviLuby — Collecte hebdomadaire multi-marchés & analyse SQLite."
+        description="SuiviLuby — Collecte hebdomadaire multi-marchés, analyse SQLite & dashboard HTML."
     )
     parser.add_argument(
         "--sources",
@@ -161,6 +188,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help=f"Chemin vers manual_prices.csv (défaut : {MANUAL_PRICES_CSV_PATH}).",
     )
     parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Force la re-collecte même si un relevé existe déjà aujourd'hui.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Exécute les collecteurs sans écrire de snapshots dans SQLite.",
@@ -168,12 +200,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--skip-analyze",
         action="store_true",
-        help="Ne lance pas l'export analytique CSV en fin de collecte.",
+        help="Ne lance pas l'export analytique CSV/HTML ni le digest en fin de collecte.",
     )
     parser.add_argument(
         "--seed-demo",
         action="store_true",
-        help="Génère une base de démonstration (data/demo_hype_tracker.db) sur 10 semaines et exporte les CSV.",
+        help="Génère une base de démonstration (10 semaines) + exports CSV + dashboard HTML démo.",
     )
     return parser.parse_args(argv)
 
@@ -187,12 +219,19 @@ def main(argv: list[str] | None = None) -> int:
         demo_db = DATA_DIR / "demo_hype_tracker.db"
         logger.info("Génération de la base de démonstration : %s", demo_db)
         seed_demo_database(demo_db, weeks=10)
-        run_analysis(
+        analysis = run_analysis(
             db_path=demo_db,
             weekly_export_path=DATA_DIR / "demo_dashboard_weekly.csv",
             category_export_path=DATA_DIR / "demo_dashboard_categories_base100.csv",
+            market_trends_export_path=DATA_DIR / "demo_dashboard_market_trends.csv",
+            html_export_path=DATA_DIR / "demo_dashboard.html",
         )
-        logger.info("Base démo prête ! Lance : streamlit run dashboard.py")
+        write_digest_and_notify(
+            weekly_df=analysis.weekly_df,
+            results=[],
+            report_path=DATA_DIR / "demo_weekly_report.md",
+        )
+        logger.info("Base démo prête ! Ouvre data/demo_dashboard.html ou lance : streamlit run dashboard.py")
         return 0
 
     logger.info("=== Démarrage SuiviLuby ===")
@@ -209,16 +248,36 @@ def main(argv: list[str] | None = None) -> int:
     else:
         selected = list(dict.fromkeys(args.sources))
 
+    skip_existing = not args.force
     results: list[CollectionResult] = []
+    price_anomalies: list[str] = []
+
     collectors = {
-        "trends": lambda: collect_trends(db_path=args.db, items=items, dry_run=args.dry_run),
-        "youtube": lambda: collect_youtube(db_path=args.db, items=items, dry_run=args.dry_run),
-        "reddit": lambda: collect_reddit(db_path=args.db, items=items, dry_run=args.dry_run),
+        "trends": lambda: collect_trends(
+            db_path=args.db,
+            items=items,
+            dry_run=args.dry_run,
+            skip_existing=skip_existing,
+        ),
+        "youtube": lambda: collect_youtube(
+            db_path=args.db,
+            items=items,
+            dry_run=args.dry_run,
+            skip_existing=skip_existing,
+        ),
+        "reddit": lambda: collect_reddit(
+            db_path=args.db,
+            items=items,
+            dry_run=args.dry_run,
+            skip_existing=skip_existing,
+        ),
         "prices": lambda: collect_prices(
             db_path=args.db,
             items=items,
             manual_csv_path=args.manual_prices_csv,
             dry_run=args.dry_run,
+            skip_existing=skip_existing,
+            anomalies_out=price_anomalies,
         ),
     }
 
@@ -246,13 +305,21 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.skip_analyze and not args.dry_run:
         try:
-            run_analysis(
+            analysis = run_analysis(
                 db_path=args.db,
                 weekly_export_path=WEEKLY_EXPORT_PATH,
                 category_export_path=CATEGORY_EXPORT_PATH,
+                market_trends_export_path=MARKET_TRENDS_EXPORT_PATH,
+                html_export_path=HTML_REPORT_PATH,
+            )
+            write_digest_and_notify(
+                weekly_df=analysis.weekly_df,
+                results=results,
+                anomalies=price_anomalies,
+                report_path=WEEKLY_REPORT_PATH,
             )
         except Exception as exc:  # noqa: BLE001
-            logger.exception("Échec du module analyzer : %s", exc)
+            logger.exception("Échec du module analyzer/notifier : %s", exc)
             return 1
 
     logger.info("=== SuiviLuby terminé ===")

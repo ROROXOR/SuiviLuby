@@ -6,13 +6,12 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# Secrets & local data
+# Secrets & logs locaux
 config/.env
-data/*.db
+data/*.log
 data/*.db-journal
 data/*.db-wal
-data/*.csv
-data/*.log
+data/demo_*
 logs/
 
 # OS / IDE

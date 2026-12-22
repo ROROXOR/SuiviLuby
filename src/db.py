@@ -55,11 +55,23 @@ CREATE TABLE IF NOT EXISTS attention_snapshots (
     FOREIGN KEY(item_id) REFERENCES items(item_id)
 );
 
+-- 4. Part de voix inter-marchés Google Trends (1 appel groupé des 5 catégories sur même échelle 0-100)
+CREATE TABLE IF NOT EXISTS market_trends_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    collected_at TEXT NOT NULL,
+    category TEXT NOT NULL,
+    query TEXT NOT NULL,
+    score REAL
+);
+
 CREATE INDEX IF NOT EXISTS idx_price_item_date
     ON price_snapshots(item_id, collected_at);
 
 CREATE INDEX IF NOT EXISTS idx_attention_item_platform_date
     ON attention_snapshots(item_id, platform, metric_name, collected_at);
+
+CREATE INDEX IF NOT EXISTS idx_market_trends_date
+    ON market_trends_snapshots(collected_at, category);
 """
 
 
@@ -98,11 +110,7 @@ def sync_items_from_csv(
     csv_path: Path | str = ITEMS_CSV_PATH,
     db_path: Path | str = DB_PATH,
 ) -> int:
-    """Synchronise config/items.csv vers la table items sans perdre l'historique.
-
-    Les items existants sont mis à jour (métadonnées/requêtes/statut actif) via UPSERT ;
-    aucun item n'est supprimé pour préserver l'intégrité des snapshots historiques.
-    """
+    """Synchronise config/items.csv vers la table items sans perdre l'historique."""
     csv_file = Path(csv_path)
     if not csv_file.exists():
         raise FileNotFoundError(f"Fichier référentiel introuvable : {csv_file}")
@@ -243,17 +251,75 @@ def price_snapshot_exists(
     collected_at: str,
     item_id: str,
     source: str,
-    price_type: str,
+    price_type: str | None = None,
     db_path: Path | str = DB_PATH,
 ) -> bool:
-    """Vérifie si un relevé manuel identique a déjà été importé pour éviter les doublons CSV."""
+    """Vérifie si un relevé de prix identique existe déjà pour la date donnée."""
+    if price_type is not None:
+        sql = """
+        SELECT 1 FROM price_snapshots
+        WHERE collected_at = ? AND item_id = ? AND source = ? AND price_type = ?
+        LIMIT 1
+        """
+        params = (collected_at, item_id, source, price_type)
+    else:
+        sql = """
+        SELECT 1 FROM price_snapshots
+        WHERE collected_at = ? AND item_id = ? AND source = ?
+        LIMIT 1
+        """
+        params = (collected_at, item_id, source)
+    with get_connection(db_path) as conn:
+        return conn.execute(sql, params).fetchone() is not None
+
+
+def get_latest_price_for_item(
+    item_id: str,
+    *,
+    before_date: str | None = None,
+    db_path: Path | str = DB_PATH,
+) -> tuple[str, float, str] | None:
+    """Retourne le dernier (collected_at, price_value, currency) connu pour un item."""
+    if before_date:
+        sql = """
+        SELECT collected_at, price_value, currency
+        FROM price_snapshots
+        WHERE item_id = ? AND price_value IS NOT NULL AND collected_at < ?
+        ORDER BY collected_at DESC, id DESC
+        LIMIT 1
+        """
+        params = (item_id, before_date)
+    else:
+        sql = """
+        SELECT collected_at, price_value, currency
+        FROM price_snapshots
+        WHERE item_id = ? AND price_value IS NOT NULL
+        ORDER BY collected_at DESC, id DESC
+        LIMIT 1
+        """
+        params = (item_id,)
+    with get_connection(db_path) as conn:
+        row = conn.execute(sql, params).fetchone()
+    if row is None:
+        return None
+    return str(row["collected_at"]), float(row["price_value"]), str(row["currency"])
+
+
+def attention_snapshot_exists(
+    *,
+    collected_at: str,
+    item_id: str,
+    platform: str,
+    db_path: Path | str = DB_PATH,
+) -> bool:
+    """Vérifie si une plateforme a déjà été collectée pour cet item à cette date."""
     sql = """
-    SELECT 1 FROM price_snapshots
-    WHERE collected_at = ? AND item_id = ? AND source = ? AND price_type = ?
+    SELECT 1 FROM attention_snapshots
+    WHERE collected_at = ? AND item_id = ? AND platform = ?
     LIMIT 1
     """
     with get_connection(db_path) as conn:
-        return conn.execute(sql, (collected_at, item_id, source, price_type)).fetchone() is not None
+        return conn.execute(sql, (collected_at, item_id, platform)).fetchone() is not None
 
 
 def insert_attention_snapshot(
@@ -281,7 +347,7 @@ def insert_attention_snapshots_bulk(
     rows: Iterable[tuple[str, str, str, str, float | None]],
     db_path: Path | str = DB_PATH,
 ) -> int:
-    """Insertion groupée de relevés d'attention : (collected_at, item_id, platform, metric_name, metric_value)."""
+    """Insertion groupée : (collected_at, item_id, platform, metric_name, metric_value)."""
     payload = list(rows)
     if not payload:
         return 0
@@ -289,6 +355,33 @@ def insert_attention_snapshots_bulk(
     INSERT INTO attention_snapshots (
         collected_at, item_id, platform, metric_name, metric_value
     ) VALUES (?, ?, ?, ?, ?)
+    """
+    with get_connection(db_path) as conn:
+        conn.executemany(sql, payload)
+    return len(payload)
+
+
+def market_trends_exist_for_date(
+    collected_at: str,
+    db_path: Path | str = DB_PATH,
+) -> bool:
+    """Vérifie si l'ancre inter-marchés Google Trends a déjà été collectée aujourd'hui."""
+    sql = "SELECT 1 FROM market_trends_snapshots WHERE collected_at = ? LIMIT 1"
+    with get_connection(db_path) as conn:
+        return conn.execute(sql, (collected_at,)).fetchone() is not None
+
+
+def insert_market_trends_bulk(
+    rows: Iterable[tuple[str, str, str, float | None]],
+    db_path: Path | str = DB_PATH,
+) -> int:
+    """Insertion groupée : (collected_at, category, query, score)."""
+    payload = list(rows)
+    if not payload:
+        return 0
+    sql = """
+    INSERT INTO market_trends_snapshots (collected_at, category, query, score)
+    VALUES (?, ?, ?, ?)
     """
     with get_connection(db_path) as conn:
         conn.executemany(sql, payload)

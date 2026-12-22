@@ -1,84 +1,86 @@
 # SuiviLuby — Observatoire Multi-Marchés (`hype_observatory`)
 
-Observatoire **local-first** (Python + SQLite + exécution planifiée) pour suivre chaque semaine un panier baromètre sur 5 marchés (**Sneakers, Pokémon, Magic, One Piece, Labubu**) en croisant trois signaux :
+Observatoire **local-first & automatisé** (Python + SQLite + GitHub Actions) pour suivre chaque semaine un panier baromètre sur 5 marchés (**Sneakers, Pokémon, Magic, One Piece, Labubu**) en croisant trois signaux :
 
-1. **Prix & liquidité** (Scryfall API pour Magic + saisie hybride rapide via `config/manual_prices.csv` pour le reste)
-2. **Recherche** (Google Trends — paires `culture` vs `finance` normalisées sur la même échelle 0–100)
-3. **Contenu & discussion** (YouTube Data API v3 + Reddit hobby vs finance)
+1. **Prix & liquidité** : **Scryfall API** (Magic) + **Pokémon TCG API** (Cardmarket EUR) + saisie rapide hybride (`config/manual_prices.csv` ou onglet Streamlit dédié), avec conversion automatique **USD → EUR** (`api.frankfurter.app`) et détection d'anomalies (±50 %).
+2. **Recherche** : Google Trends — paires `culture` vs `finance` par référence + **1 requête ancre inter-marchés** comparant les 5 catégories sur la même échelle 0–100.
+3. **Contenu & discussion** : YouTube Data API v3 + Reddit (split hobby vs finance).
 
 ## Architecture
 
 ```text
 hype_observatory/
+├── .github/workflows/
+│   └── weekly_collect.yml     # Exécution auto chaque dimanche à 21h UTC + commit auto
 ├── config/
 │   ├── items.csv              # Référentiel du panier baromètre (15 références de départ)
-│   ├── manual_prices.csv      # Saisie manuelle hebdomadaire (2 min/semaine)
+│   ├── manual_prices.csv      # Saisie manuelle hybride (Sneakers / One Piece / Labubu)
 │   └── .env.example           # Modèle des clés API -> copier vers config/.env
 ├── data/
-│   ├── hype_tracker.db        # Base SQLite append-only (créée automatiquement)
+│   ├── hype_tracker.db        # Base SQLite append-only
 │   ├── dashboard_weekly.csv   # Export synthétique par référence
-│   └── dashboard_categories_base100.csv  # Séries hebdo en base 100 par catégorie
+│   ├── dashboard_categories_base100.csv  # Séries hebdo en base 100 par catégorie
+│   ├── dashboard_market_trends.csv       # Part de voix inter-marchés (Google Trends)
+│   └── weekly_report.md       # Digest hebdomadaire Markdown
+├── docs/
+│   └── index.html             # Interface HTML statique autonome (zéro serveur, 100 % offline)
 ├── src/
-│   ├── config.py              # Chemins, variables d'environnement, logs
-│   ├── db.py                  # Schéma SQLite, sync items.csv, inserts append-only
-│   ├── collector_trends.py    # Google Trends (pytrends + pauses aléatoires anti-429)
+│   ├── config.py              # Chemins, env, logs
+│   ├── db.py                  # Schéma SQLite (4 tables), sync items.csv, garde-fous
+│   ├── collector_trends.py    # Google Trends (paires + ancre 5 catégories + anti-429)
 │   ├── collector_youtube.py   # YouTube Data API v3 (new_videos_7d, views_7d)
 │   ├── collector_reddit.py    # Reddit (OAuth ou JSON public, split hobby/finance)
-│   ├── collector_prices.py    # Adaptateurs prix (Scryfall + CSV manuel)
-│   └── analyzer.py            # Deltas 30j/90j, ratio surchauffe, vélocité, divergence, base 100
-├── dashboard.py               # Interface locale Streamlit optionnelle
-├── main.py                    # Orchestrateur hebdomadaire isolé par source
-├── scripts/
-│   ├── setup_cron.sh          # Installation cron Linux/macOS (dimanche 21h)
-│   └── run_weekly.bat         # Script pour le Planificateur de tâches Windows
+│   ├── collector_prices.py    # Scryfall + Pokémon TCG + CSV manuel + FX EUR + anomalies
+│   ├── analyzer.py            # Deltas 30j/90j, surchauffe, vélocité, divergence, base 100
+│   ├── html_report.py         # Générateur d'interface HTML interactive (SVG pur)
+│   └── notifier.py            # Digest Markdown + GitHub Summary + Discord / Telegram
+├── dashboard.py               # Interface Streamlit locale (inclut onglet Saisie rapide 2 min)
+├── main.py                    # Orchestrateur hebdomadaire (--skip-existing par défaut, --force)
 └── tests/
     └── test_pipeline.py       # Tests unitaires et d'intégration
 ```
 
-## Démarrage rapide
+## Démarrage rapide (local)
 
 ```bash
-cd hype_observatory
+git clone https://github.com/ROROXOR/SuiviLuby.git
+cd SuiviLuby
 python3 -m venv venv
 source venv/bin/activate        # Windows : venv\Scripts\activate
 pip install -r requirements.txt
 cp config/.env.example config/.env
 ```
 
-Renseigne au minimum `YOUTUBE_API_KEY` dans `config/.env` (quota gratuit Google Cloud : 10 000 unités/jour). Les clés Reddit sont optionnelles : sans elles, le collecteur interroge les endpoints JSON publics.
-
 ### Commandes utiles
 
 ```bash
-# 1. Collecte complète + export CSV analytique
+# Collecte hebdomadaire complète + CSV + HTML statique (docs/index.html) + digest Markdown
 python main.py
 
-# 2. Tester sans écrire en base (ou cibler des sources / catégories précises)
-python main.py --sources prices trends --categories magic pokemon --dry-run
+# Relancer uniquement ce qui manque aujourd'hui (comportement par défaut) ou forcer :
+python main.py --force
 
-# 3. Relancer uniquement l'analyse sur les données déjà collectées
+# Dry-run ciblé sans écrire en base
+python main.py --sources prices --categories magic pokemon --dry-run
+
+# Regénérer uniquement les exports CSV, docs/index.html et le digest
 python main.py --sources none
 
-# 4. Générer une base de démonstration (10 semaines) pour explorer le dashboard
+# Générer une base de démonstration (10 semaines) + ouvrir data/demo_dashboard.html
 python main.py --seed-demo
+
+# Lancer l'interface Streamlit (inclut l'onglet Saisie rapide des prix manuels)
 streamlit run dashboard.py
 
-# 5. Exécuter la suite de tests
+# Lancer les tests
 pytest -v
 ```
 
-## Indicateurs calculés (`src/analyzer.py`)
+## Automatisation 100 % cloud gratuit (GitHub Actions)
 
-- **Variation prix 30j & 90j (`price_delta_30d_pct`, `price_delta_90d_pct`)** : évolution en % par rapport au relevé le plus proche de J-30 / J-90.
-- **Ratio de surchauffe Trends (`trends_overheating_ratio`)** : `score_finance / (score_culture + 1)`.
-- **Vélocité contenu (`content_velocity_4w`)** : `(views_7d semaine N - moyenne 4 semaines) / moyenne 4 semaines`.
-- **Signal de divergence (`divergence_signal`)** :
-  - `RETOURNEMENT_POTENTIEL` : attention en baisse sur 4 semaines + prix encore proche du pic 90j (≥ 90 %).
-  - `SURCHAUFFE_SPECULATIVE` : ratio finance/culture élevé (≥ 0,60) avec prix haussier.
-  - `EXPANSION`, `REFROIDISSEMENT`, `NEUTRE` ou `DONNEES_INSUFFISANTES`.
-- **Séries Base 100 (`dashboard_categories_base100.csv`)** : comparaison normalisée des 5 marchés semaine par semaine.
+Dans **Settings → Secrets and variables → Actions** de ton dépôt `ROROXOR/SuiviLuby`, ajoute au minimum :
+- `YOUTUBE_API_KEY` (obligatoire pour YouTube)
+- `POKEMONTCG_API_KEY` *(optionnel, gratuit sur https://dev.pokemontcg.io — améliore la fiabilité)*
+- `DISCORD_WEBHOOK_URL` ou `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` *(optionnel pour recevoir le digest hebdo en push)*
 
-## Planification hebdomadaire
-
-- **Linux / macOS** : `bash scripts/setup_cron.sh` (configure un cron chaque dimanche à 21h00).
-- **Windows** : pointe une tâche hebdomadaire du Planificateur de tâches vers `scripts/run_weekly.bat`.
+Le workflow [.github/workflows/weekly_collect.yml](.github/workflows/weekly_collect.yml) tourne ensuite **chaque dimanche à 21h00 UTC** (et est déclenchable à la main depuis l'onglet *Actions*), met à jour la base SQLite, les CSV, le digest dans le résumé du job et l'interface statique `docs/index.html`.

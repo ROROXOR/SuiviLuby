@@ -14,7 +14,12 @@ import requests
 
 from src.collector_trends import CollectionResult
 from src.config import DB_PATH, get_float_env, today_iso
-from src.db import Item, get_active_items, insert_attention_snapshots_bulk
+from src.db import (
+    Item,
+    attention_snapshot_exists,
+    get_active_items,
+    insert_attention_snapshots_bulk,
+)
 
 logger = logging.getLogger("suiviluby.reddit")
 
@@ -107,6 +112,7 @@ def collect_reddit(
     items: Sequence[Item] | None = None,
     collected_at: str | None = None,
     dry_run: bool = False,
+    skip_existing: bool = True,
     session: requests.Session | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
     lookback_days: int = 7,
@@ -132,6 +138,16 @@ def collect_reddit(
         subreddits = _parse_subreddits(item.reddit_subreddit)
         query = (item.trend_query_culture or item.name or "").strip()
         if not subreddits or not query:
+            result.skipped += 1
+            continue
+
+        if skip_existing and attention_snapshot_exists(
+            collected_at=ts,
+            item_id=item.item_id,
+            platform="reddit",
+            db_path=db_path,
+        ):
+            logger.info("[Reddit] %s déjà collecté le %s — ignoré.", item.item_id, ts)
             result.skipped += 1
             continue
 

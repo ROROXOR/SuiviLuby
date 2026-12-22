@@ -1,9 +1,10 @@
-"""Collecteur de prix modulaire (Scryfall API pour Magic + import CSV manuel)."""
+"""Collecteur de prix modulaire (Scryfall Magic, Pokémon TCG API, CSV manuel, FX EUR, anomalies)."""
 
 from __future__ import annotations
 
 import csv
 import logging
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +17,7 @@ from src.config import DB_PATH, MANUAL_PRICES_CSV_PATH, get_float_env, today_iso
 from src.db import (
     Item,
     get_active_items,
+    get_latest_price_for_item,
     insert_price_snapshot,
     price_snapshot_exists,
 )
@@ -43,6 +45,42 @@ class PriceAdapter(Protocol):
     def supports(self, item: Item) -> bool: ...
 
     def fetch(self, item: Item) -> PriceRecord | None: ...
+
+
+class FXConverter:
+    """Convertisseur léger vers EUR via api.frankfurter.app (BCE, gratuit, sans clé)."""
+
+    def __init__(self, session: requests.Session | None = None) -> None:
+        self.session = session if session is not None else requests.Session()
+        self._cache: dict[str, float] = {"EUR": 1.0}
+
+    def get_rate_to_eur(self, currency: str) -> float | None:
+        code = currency.strip().upper()
+        if code in self._cache:
+            return self._cache[code]
+        try:
+            resp = self.session.get(
+                "https://api.frankfurter.app/latest",
+                params={"from": code, "to": "EUR"},
+                timeout=10,
+            )
+            resp.raise_for_status()
+            rate = (resp.json().get("rates") or {}).get("EUR")
+            if rate is not None:
+                self._cache[code] = float(rate)
+                return self._cache[code]
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[Prices/FX] Conversion %s->EUR indisponible : %s", code, exc)
+        return None
+
+    def to_eur(self, amount: float, currency: str) -> tuple[float, str]:
+        code = currency.strip().upper()
+        if code == "EUR":
+            return round(amount, 2), "EUR"
+        rate = self.get_rate_to_eur(code)
+        if rate is None:
+            return round(amount, 2), code
+        return round(amount * rate, 2), "EUR"
 
 
 class ScryfallAdapter:
@@ -108,7 +146,6 @@ class ScryfallAdapter:
 
         found = self._extract_price(data)
         if found is None and not target.lower().startswith("id:"):
-            # Repli sur une édition papier (ex. cartes Reserved List dont la dernière édition est digitale)
             search_resp = self.session.get(
                 "https://api.scryfall.com/cards/search",
                 headers=self.headers,
@@ -136,6 +173,132 @@ class ScryfallAdapter:
         return None
 
 
+class PokemonTCGAdapter:
+    """Adaptateur API Pokémon TCG (pokemontcg.io -> prix Cardmarket EUR ou TCGPlayer USD)."""
+
+    name = "pokemontcg"
+
+    def __init__(
+        self,
+        session: requests.Session | None = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
+        sleep_sec: float | None = None,
+        api_key: str | None = None,
+        max_retries: int = 3,
+    ) -> None:
+        self.session = session if session is not None else requests.Session()
+        self.sleep_fn = sleep_fn
+        self.sleep_sec = sleep_sec if sleep_sec is not None else get_float_env("POKEMONTCG_SLEEP_SEC", 1.0)
+        self.max_retries = max_retries
+        key = api_key if api_key is not None else os.getenv("POKEMONTCG_API_KEY", "").strip()
+        self.headers = {
+            "User-Agent": "SuiviLuby/1.0 (local hype observatory)",
+            "Accept": "application/json",
+        }
+        if key:
+            self.headers["X-Api-Key"] = key
+
+    def supports(self, item: Item) -> bool:
+        ref = (item.price_source_url_or_id or "").strip().lower()
+        return ref.startswith("pokemontcg:")
+
+    @staticmethod
+    def _extract_price(card_data: dict) -> tuple[str, str, float] | None:
+        cm = (card_data.get("cardmarket") or {}).get("prices") or {}
+        for field, ptype in [
+            ("trendPrice", "trend_price"),
+            ("averageSellPrice", "median_sold"),
+            ("avg30", "median_sold"),
+            ("lowPrice", "low_ask"),
+        ]:
+            val = cm.get(field)
+            if val not in (None, "", 0, 0.0):
+                return "EUR", ptype, float(val)
+
+        tcgp = (card_data.get("tcgplayer") or {}).get("prices") or {}
+        for variant in ("holofoil", "reverseHolofoil", "normal", "1stEditionHolofoil", "unlimitedHolofoil"):
+            vprices = tcgp.get(variant) or {}
+            for field, ptype in [("market", "trend_price"), ("mid", "median_sold"), ("low", "low_ask")]:
+                val = vprices.get(field)
+                if val not in (None, "", 0, 0.0):
+                    return "USD", ptype, float(val)
+        return None
+
+    def fetch(self, item: Item) -> PriceRecord | None:
+        raw = (item.price_source_url_or_id or "").strip()
+        card_id = raw[len("pokemontcg:") :].strip()
+        if not card_id:
+            return None
+
+        url = f"https://api.pokemontcg.io/v2/cards/{card_id}"
+        last_exc: Exception | None = None
+
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                resp = self.session.get(url, headers=self.headers, timeout=20)
+                if resp.status_code in {429, 500, 502, 503, 504} and attempt < self.max_retries:
+                    backoff = 2.0 * attempt
+                    logger.warning(
+                        "[Prices/PokemonTCG] HTTP %d sur %s (tentative %d/%d) — pause %.1fs",
+                        resp.status_code,
+                        card_id,
+                        attempt,
+                        self.max_retries,
+                        backoff,
+                    )
+                    self.sleep_fn(backoff)
+                    continue
+                resp.raise_for_status()
+                self.sleep_fn(self.sleep_sec)
+                card_data = resp.json().get("data") or {}
+                found = self._extract_price(card_data)
+                if found is None:
+                    logger.warning("[Prices/PokemonTCG] Aucun prix retourné pour %s (%s)", item.item_id, card_id)
+                    return None
+                currency, price_type, val = found
+                return PriceRecord(
+                    item_id=item.item_id,
+                    source="pokemontcg",
+                    currency=currency,
+                    price_type=price_type,
+                    price_value=val,
+                )
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                if attempt < self.max_retries:
+                    self.sleep_fn(2.0 * attempt)
+                    continue
+                break
+
+        raise RuntimeError(f"Échec PokemonTCG pour {card_id}: {last_exc}") from last_exc
+
+
+def _check_price_anomaly(
+    *,
+    item_id: str,
+    new_price_eur: float,
+    collected_at: str,
+    db_path: Path | str,
+    threshold_pct: float,
+) -> str | None:
+    """Détecte un saut de prix suspect (> threshold_pct %) par rapport au dernier relevé."""
+    prev = get_latest_price_for_item(item_id, before_date=collected_at, db_path=db_path)
+    if prev is None:
+        return None
+    prev_date, prev_val, prev_cur = prev
+    if prev_val <= 0 or prev_cur != "EUR":
+        return None
+    delta_pct = ((new_price_eur - prev_val) / prev_val) * 100.0
+    if abs(delta_pct) >= threshold_pct:
+        msg = (
+            f"{item_id} : variation inhabituelle de {delta_pct:+.1f}% "
+            f"({prev_val:.2f} EUR le {prev_date} -> {new_price_eur:.2f} EUR le {collected_at})"
+        )
+        logger.warning("[Prices/Anomalie] %s", msg)
+        return msg
+    return None
+
+
 def _parse_optional_int(value: str | None) -> int | None:
     if value is None or value.strip() == "":
         return None
@@ -148,11 +311,11 @@ def import_manual_prices_csv(
     db_path: Path | str = DB_PATH,
     valid_item_ids: set[str] | None = None,
     dry_run: bool = False,
+    fx: FXConverter | None = None,
+    anomaly_threshold_pct: float | None = None,
+    anomalies_out: list[str] | None = None,
 ) -> tuple[int, int, int]:
-    """Ingère config/manual_prices.csv sans dupliquer les relevés déjà enregistrés.
-
-    Retourne (inserted, skipped_duplicate_or_comment, errors).
-    """
+    """Ingère config/manual_prices.csv sans dupliquer les relevés déjà enregistrés."""
     path = Path(csv_path)
     if not path.exists():
         logger.info("[Prices/Manual] Aucun fichier %s trouvé — étape ignorée.", path)
@@ -161,9 +324,13 @@ def import_manual_prices_csv(
     inserted = 0
     skipped = 0
     errors = 0
+    threshold = (
+        anomaly_threshold_pct
+        if anomaly_threshold_pct is not None
+        else get_float_env("PRICE_ANOMALY_THRESHOLD_PCT", 50.0)
+    )
 
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        # Filtre les lignes commentées commençant par '#'
         clean_lines = [line for line in handle if not line.lstrip().startswith("#")]
 
     if len(clean_lines) <= 1:
@@ -209,6 +376,20 @@ def import_manual_prices_csv(
             skipped += 1
             continue
 
+        if fx is not None and currency != "EUR":
+            price_value, currency = fx.to_eur(price_value, currency)
+
+        if currency == "EUR":
+            anomaly = _check_price_anomaly(
+                item_id=item_id,
+                new_price_eur=price_value,
+                collected_at=collected_at,
+                db_path=db_path,
+                threshold_pct=threshold,
+            )
+            if anomaly and anomalies_out is not None:
+                anomalies_out.append(anomaly)
+
         if not dry_run:
             insert_price_snapshot(
                 collected_at=collected_at,
@@ -242,22 +423,29 @@ def collect_prices(
     manual_csv_path: Path | str = MANUAL_PRICES_CSV_PATH,
     collected_at: str | None = None,
     dry_run: bool = False,
+    skip_existing: bool = True,
     adapters: Sequence[PriceAdapter] | None = None,
     session: requests.Session | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
+    fx_converter: FXConverter | None = None,
+    anomalies_out: list[str] | None = None,
 ) -> CollectionResult:
-    """Exécute tous les adaptateurs automatiques + l'import CSV manuel."""
+    """Exécute les adaptateurs automatiques (Scryfall, Pokémon TCG) + import CSV manuel."""
     result = CollectionResult(source="prices")
     active_items = list(items) if items is not None else get_active_items(db_path)
     ts = collected_at or today_iso()
+    threshold = get_float_env("PRICE_ANOMALY_THRESHOLD_PCT", 50.0)
+    fx = fx_converter if fx_converter is not None else FXConverter(session=session)
 
     active_adapters: list[PriceAdapter] = (
         list(adapters)
         if adapters is not None
-        else [ScryfallAdapter(session=session, sleep_fn=sleep_fn)]
+        else [
+            ScryfallAdapter(session=session, sleep_fn=sleep_fn),
+            PokemonTCGAdapter(session=session, sleep_fn=sleep_fn),
+        ]
     )
 
-    # 1. Adaptateurs automatiques (ex. Scryfall pour Magic)
     for item in active_items:
         matching = [adapter for adapter in active_adapters if adapter.supports(item)]
         if not matching:
@@ -265,20 +453,44 @@ def collect_prices(
             continue
 
         for adapter in matching:
+            if skip_existing and price_snapshot_exists(
+                collected_at=ts,
+                item_id=item.item_id,
+                source=adapter.name,
+                db_path=db_path,
+            ):
+                logger.info("[Prices/%s] %s déjà collecté le %s — ignoré.", adapter.name, item.item_id, ts)
+                result.skipped += 1
+                continue
+
             result.processed += 1
             try:
                 record = adapter.fetch(item)
                 if record is None:
                     result.skipped += 1
                     continue
+
+                rec_date = record.collected_at or ts
+                price_val, currency = fx.to_eur(record.price_value, record.currency)
+                if currency == "EUR":
+                    anomaly = _check_price_anomaly(
+                        item_id=record.item_id,
+                        new_price_eur=price_val,
+                        collected_at=rec_date,
+                        db_path=db_path,
+                        threshold_pct=threshold,
+                    )
+                    if anomaly and anomalies_out is not None:
+                        anomalies_out.append(anomaly)
+
                 if not dry_run:
                     insert_price_snapshot(
-                        collected_at=record.collected_at or ts,
+                        collected_at=rec_date,
                         item_id=record.item_id,
                         source=record.source,
-                        currency=record.currency,
+                        currency=currency,
                         price_type=record.price_type,
-                        price_value=record.price_value,
+                        price_value=price_val,
                         active_listings_count=record.active_listings_count,
                         sold_30d_count=record.sold_30d_count,
                         db_path=db_path,
@@ -289,21 +501,23 @@ def collect_prices(
                     "[Prices/%s] %s -> %.2f %s%s",
                     adapter.name,
                     item.item_id,
-                    record.price_value,
-                    record.currency,
+                    price_val,
+                    currency,
                     " (dry-run)" if dry_run else "",
                 )
             except Exception as exc:  # noqa: BLE001
                 result.failed += 1
                 logger.error("[Prices/%s] Erreur sur %s : %s", adapter.name, item.item_id, exc)
 
-    # 2. Import hybride CSV manuel (Sneakers / Pokémon / One Piece / Labubu)
     valid_ids = {item.item_id for item in active_items}
     m_inserted, m_skipped, m_errors = import_manual_prices_csv(
         csv_path=manual_csv_path,
         db_path=db_path,
         valid_item_ids=valid_ids if valid_ids else None,
         dry_run=dry_run,
+        fx=fx,
+        anomaly_threshold_pct=threshold,
+        anomalies_out=anomalies_out,
     )
     result.processed += m_inserted + m_errors
     result.succeeded += m_inserted
