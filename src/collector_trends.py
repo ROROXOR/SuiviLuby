@@ -50,7 +50,8 @@ def _create_pytrends_client(hl: str, tz: int) -> Any:
         raise RuntimeError(
             "Le paquet 'pytrends' n'est pas installé. Exécute : pip install -r requirements.txt"
         ) from exc
-    return TrendReq(hl=hl, tz=tz, timeout=(10, 25), retries=2, backoff_factor=0.5)
+    # Ne pas passer retries/backoff_factor : pytrends utilise method_whitelist (retiré dans urllib3>=2)
+    return TrendReq(hl=hl, tz=tz, timeout=(10, 25))
 
 
 def _extract_recent_average(df: Any, column: str, window_days: int = 7) -> float | None:

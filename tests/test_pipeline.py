@@ -14,7 +14,7 @@ from main import seed_demo_database
 from src.analyzer import run_analysis
 from src.collector_prices import FXConverter, ScryfallAdapter, TCGdexAdapter, collect_prices
 from src.collector_reddit import collect_reddit
-from src.collector_trends import collect_trends
+from src.collector_trends import CollectionResult, collect_trends
 from src.collector_youtube import collect_youtube
 from src.config import ITEMS_CSV_PATH
 from src.db import (
@@ -344,8 +344,8 @@ def test_analyzer_html_and_notifier(tmp_path: Path, monkeypatch) -> None:
 
     digest = write_digest_and_notify(
         weekly_df=out.weekly_df,
-        results=[],
-        anomalies=["test_item : +75.0%"],
+        results=[CollectionResult(source="google_trends", processed=15, succeeded=15, rows_inserted=35)],
+        anomalies=["test_item : +75.0% <alert>"],
         report_path=report_md,
         session=fake_http,
     )
@@ -354,6 +354,10 @@ def test_analyzer_html_and_notifier(tmp_path: Path, monkeypatch) -> None:
     assert "Anomalies de prix" in digest
     assert len(fake_http.posts) == 1
     assert "api.telegram.org/bot123456:FAKE_TOKEN/sendMessage" in fake_http.posts[0][0]
+    tg_payload = fake_http.posts[0][1]
+    assert tg_payload["parse_mode"] == "HTML"
+    assert "<pre>" in tg_payload["text"]
+    assert "&lt;alert&gt;" in tg_payload["text"]
 
     # Vérifie que le CLI main.py fonctionne sans erreur en mode --sources none --skip-analyze
     rc = cli_main(["--sources", "none", "--skip-analyze", "--db", str(db_path)])

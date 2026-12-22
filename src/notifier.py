@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import logging
 import os
 from pathlib import Path
@@ -103,6 +104,119 @@ def build_weekly_digest_markdown(
     return "\n".join(lines)
 
 
+def _truncate_telegram_html(lines: Sequence[str], max_len: int = 4000) -> str:
+    """Assemble les lignes HTML sans dépasser la limite Telegram ni couper une balise."""
+    kept: list[str] = []
+    total = 0
+    for line in lines:
+        add = len(line) + (1 if kept else 0)
+        if total + add > max_len - 2:
+            kept.append("…")
+            break
+        kept.append(line)
+        total += add
+    return "\n".join(kept)
+
+
+def build_weekly_digest_telegram_html(
+    *,
+    weekly_df: pd.DataFrame,
+    results: Sequence[CollectionResult],
+    anomalies: Sequence[str] = (),
+    collected_at: str | None = None,
+) -> str:
+    """Formate le digest en HTML lisible sur Telegram (tableau monospace compact + sections)."""
+    esc = html.escape
+    run_date = collected_at or today_iso()
+    lines: list[str] = [
+        f"📊 <b>SuiviLuby — Digest ({esc(run_date)})</b>",
+        "",
+        "<b>Santé de la collecte</b>",
+    ]
+
+    if results:
+        source_labels = {"google_trends": "trends"}
+        rows = [
+            (
+                source_labels.get(r.source, r.source)[:10],
+                f"{r.succeeded}/{r.processed}",
+                str(r.failed),
+                str(r.rows_inserted),
+            )
+            for r in results
+        ]
+        table_lines = [
+            f"{'Source':<10} {'OK':>6} {'Err':>4} {'Lig':>5}",
+            "─" * 28,
+            *(f"{src:<10} {ok:>6} {err:>4} {lig:>5}" for src, ok, err, lig in rows),
+        ]
+        lines.append(f"<pre>{esc(chr(10).join(table_lines))}</pre>")
+        for r in results:
+            if r.notes:
+                label = source_labels.get(r.source, r.source)
+                lines.append(f"<i>• {esc(label)} : {esc(r.notes)}</i>")
+    else:
+        lines.append("<i>Aucune collecte exécutée sur ce run (analyse uniquement).</i>")
+
+    lines.append("")
+    lines.append("<b>Alertes de cycle</b>")
+
+    if not weekly_df.empty and "divergence_signal" in weekly_df.columns:
+        alerts = weekly_df[
+            weekly_df["divergence_signal"].isin(["RETOURNEMENT_POTENTIEL", "SURCHAUFFE_SPECULATIVE"])
+        ]
+        if not alerts.empty:
+            for _, row in alerts.iterrows():
+                sig = str(row["divergence_signal"])
+                icon = "⚠️" if sig == "RETOURNEMENT_POTENTIEL" else "🔥"
+                price_str = (
+                    f"{row['latest_price']:.2f} {row.get('currency') or 'EUR'}"
+                    if pd.notna(row.get("latest_price"))
+                    else "n/a"
+                )
+                ratio_str = (
+                    f"{row['trends_overheating_ratio']:.2f}"
+                    if pd.notna(row.get("trends_overheating_ratio"))
+                    else "n/a"
+                )
+                lines.append(
+                    f"{icon} <b>{esc(str(row['name']))}</b> <i>[{esc(str(row['category']))}]</i>\n"
+                    f"   <code>{esc(sig)}</code> • {esc(price_str)} • ratio {esc(ratio_str)}"
+                )
+        else:
+            lines.append("Aucune alerte de retournement ou surchauffe cette semaine.")
+    else:
+        lines.append("Données insuffisantes pour calculer les alertes.")
+
+    if not weekly_df.empty and "price_delta_30d_pct" in weekly_df.columns:
+        with_delta = weekly_df[weekly_df["price_delta_30d_pct"].notna()].sort_values(
+            "price_delta_30d_pct", ascending=False
+        )
+        if not with_delta.empty:
+            lines.append("")
+            lines.append("<b>Top variations prix (30j)</b>")
+            for _, row in with_delta.head(3).iterrows():
+                ccy = str(row.get("currency") or "EUR")
+                lines.append(
+                    f"📈 <b>{esc(str(row['name']))}</b> <i>[{esc(str(row['category']))}]</i> : "
+                    f"<b>{row['price_delta_30d_pct']:+.1f}%</b> ({row['latest_price']:.2f} {esc(ccy)})"
+                )
+            for _, row in with_delta.tail(3).sort_values("price_delta_30d_pct").iterrows():
+                ccy = str(row.get("currency") or "EUR")
+                lines.append(
+                    f"📉 <b>{esc(str(row['name']))}</b> <i>[{esc(str(row['category']))}]</i> : "
+                    f"<b>{row['price_delta_30d_pct']:+.1f}%</b> ({row['latest_price']:.2f} {esc(ccy)})"
+                )
+
+    if anomalies:
+        lines.append("")
+        lines.append("<b>Anomalies de prix</b>")
+        for msg in anomalies:
+            lines.append(f"🚨 {esc(str(msg))}")
+
+    return _truncate_telegram_html(lines)
+
+
 def write_digest_and_notify(
     *,
     weekly_df: pd.DataFrame,
@@ -140,10 +254,15 @@ def write_digest_and_notify(
     if tg_token and tg_chat_id:
         http = session if session is not None else requests.Session()
         try:
-            text = markdown[:4000] + ("\n…" if len(markdown) > 4000 else "")
+            text = build_weekly_digest_telegram_html(
+                weekly_df=weekly_df,
+                results=results,
+                anomalies=anomalies,
+                collected_at=collected_at,
+            )
             resp = http.post(
                 f"https://api.telegram.org/bot{tg_token}/sendMessage",
-                json={"chat_id": tg_chat_id, "text": text},
+                json={"chat_id": tg_chat_id, "text": text, "parse_mode": "HTML"},
                 timeout=15,
             )
             resp.raise_for_status()

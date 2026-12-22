@@ -1,0 +1,16 @@
+item_id,category,name,tier,latest_price_date,latest_price,currency,price_delta_30d_pct,price_delta_90d_pct,price_vs_peak_90d_pct,trends_score_culture,trends_score_finance,trends_overheating_ratio,youtube_new_videos_7d,youtube_views_7d,content_velocity_4w,reddit_posts_7d,reddit_finance_share_7d,attention_delta_4w_pct,divergence_signal
+lbb_big_into_energy_secret,labubu,Big Into Energy (Secret),hype,,,,,,,27.14,0.0,0.0,4.0,11315.0,,,,,DONNEES_INSUFFISANTES
+lbb_exciting_macaron,labubu,Exciting Macaron (Blind Box),retail_proxy,,,,,,,15.0,0.0,0.0,33.0,838898.0,,,,,DONNEES_INSUFFISANTES
+lbb_fall_in_wild,labubu,Fall in Wild,blue_chip,,,,,,,25.0,0.0,0.0,5.0,1087.0,,,,,DONNEES_INSUFFISANTES
+mtg_sheoldred_apocalypse,magic,"Sheoldred, the Apocalypse",retail_proxy,2026-12-22,88.66,EUR,,,0.0,52.43,0.0,0.0,21.0,58523.0,,,,,NEUTRE
+mtg_the_one_ring,magic,The One Ring,hype,2026-12-22,109.56,EUR,,,0.0,53.0,3.71,0.0687,36.0,28784.0,,,,,NEUTRE
+mtg_underground_sea,magic,Underground Sea,blue_chip,2026-12-22,817.2,EUR,,,0.0,34.29,0.0,0.0,3.0,4333.0,,,,,NEUTRE
+op_booster_box_op01,one_piece,Booster Box OP-01,hype,,,,,,,0.0,0.0,0.0,50.0,21700.0,,,,,DONNEES_INSUFFISANTES
+op_luffy_manga_op05,one_piece,Luffy Manga OP05-119,blue_chip,,,,,,,19.43,0.0,0.0,7.0,1090.0,,,,,DONNEES_INSUFFISANTES
+op_shanks_manga_op01,one_piece,Shanks Manga OP01-120,blue_chip,,,,,,,14.29,0.0,0.0,6.0,1176.0,,,,,DONNEES_INSUFFISANTES
+pkmn_151_charizard_sir,pokemon,Dracaufeu 151 SIR,hype,2026-12-22,301.53,EUR,,,0.0,13.86,15.0,1.0094,7.0,12228.0,,,,,SURCHAUFFE_SPECULATIVE
+pkmn_base_charizard,pokemon,Dracaufeu Set de Base,blue_chip,2026-12-22,353.04,EUR,,,0.0,52.57,4.71,0.0879,50.0,51566.0,,,,,NEUTRE
+pkmn_umbreon_vmax_alt,pokemon,Noctali VMAX Alt,blue_chip,2026-12-22,1810.26,EUR,,,0.0,67.86,52.86,0.7676,30.0,21835.0,,,,,SURCHAUFFE_SPECULATIVE
+snk_aj1_lost_found,sneakers,Air Jordan 1 Lost & Found,blue_chip,,,,,,,43.43,0.0,0.0,6.0,2085.0,,,,,DONNEES_INSUFFISANTES
+snk_asics_kayano14,sneakers,ASICS Gel-Kayano 14,hype,,,,,,,43.14,0.0,0.0,50.0,132231.0,,,,,DONNEES_INSUFFISANTES
+snk_dunk_panda,sneakers,Nike Dunk Low Panda,retail_proxy,,,,,,,21.0,0.0,0.0,29.0,44678.0,,,,,DONNEES_INSUFFISANTES
