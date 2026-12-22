@@ -219,6 +219,12 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     .info:hover::after, .info:focus::after { opacity: 1; }
     .info.tip-left::after { left: auto; right: 0; transform: none; }
     .info.tip-right::after { left: 0; transform: none; }
+    details.methodo { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; margin-bottom: 18px; }
+    details.methodo summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; color: var(--accent); list-style: none; display: flex; align-items: center; gap: 8px; }
+    details.methodo summary::-webkit-details-marker { display: none; }
+    .methodo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
+    .methodo-grid h3 { margin: 0 0 4px; font-size: 0.86rem; color: var(--text); }
+    .methodo-grid p { margin: 0; line-height: 1.45; }
     @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -231,6 +237,28 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
       <div class="stamp" id="stamp"></div>
     </header>
+
+    <details class="methodo">
+      <summary><span class="info" style="margin:0;">i</span> Méthodologie : comment sont collectées et calculées les données ?</summary>
+      <div class="methodo-grid">
+        <div>
+          <h3>Prix &amp; conversion EUR</h3>
+          <p><b>Magic :</b> Scryfall API (USD convertis en EUR via Frankfurter/BCE). <b>Pokémon :</b> TCGdex API (prix tendance Cardmarket EUR). <b>Sneakers / One Piece / Labubu :</b> saisie manuelle (<code>manual_prices.csv</code> ou Streamlit). Alerte anomalie si variation hebdo ≥ ±50 %.</p>
+        </div>
+        <div>
+          <h3>Google Trends (paires &amp; ancre 5 marchés)</h3>
+          <p>Pour chaque objet, 1 appel groupé compare la requête <b>Culture</b> (passion) vs <b>Finance</b> (resell/prix) sur la même échelle 0–100 (moyenne des 7 derniers jours sur fenêtre 3 mois). Le ratio de surchauffe vaut <code>Finance / (Culture + 1)</code>. L'ancre inter-marchés compare les 5 marchés ensemble en 1 seul appel.</p>
+        </div>
+        <div>
+          <h3>YouTube &amp; Reddit (7 jours)</h3>
+          <p><b>YouTube :</b> API Data v3, nombre de vidéos publiées et cumul des vues sur 7j. <b>Reddit :</b> volume de posts sur 7j par subreddit (OAuth, JSON public ou repli automatique sur flux Atom <code>search/.rss</code> en cas de 403).</p>
+        </div>
+        <div>
+          <h3>Base 100 &amp; Signaux de cycle</h3>
+          <p><b>Base 100 :</b> chaque référence démarre à 100 sur sa première semaine non nulle, puis moyenne par marché. <b>Signaux :</b> <code>RETOURNEMENT_POTENTIEL</code> si prix proche du pic 90j mais attention en baisse ; <code>SURCHAUFFE_SPECULATIVE</code> si ratio ≥ 0,60.</p>
+        </div>
+      </div>
+    </details>
 
     <section class="kpis" id="kpis"></section>
 

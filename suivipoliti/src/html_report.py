@@ -187,6 +187,12 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     .info:hover::after, .info:focus::after { opacity: 1; }
     .info.tip-left::after { left: auto; right: 0; transform: none; }
     .info.tip-right::after { left: 0; transform: none; }
+    details.methodo { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; margin-bottom: 18px; }
+    details.methodo summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; color: var(--accent); list-style: none; display: flex; align-items: center; gap: 8px; }
+    details.methodo summary::-webkit-details-marker { display: none; }
+    .methodo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
+    .methodo-grid h3 { margin: 0 0 4px; font-size: 0.86rem; color: var(--text); }
+    .methodo-grid p { margin: 0; line-height: 1.45; }
     @media (max-width: 960px) { .section-row, .col-headers { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -199,6 +205,32 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
       <div class="stamp" id="stamp"></div>
     </header>
+
+    <details class="methodo">
+      <summary><span class="info" style="margin:0;">i</span> Méthodologie : comment sont collectées et calculées les données ?</summary>
+      <div class="methodo-grid">
+        <div>
+          <h3>Presse FR (flux RSS directs)</h3>
+          <p>11 flux RSS officiels de journaux français (Le Monde, Le Figaro, Libération, 20 Minutes, France 24, La Croix, L'Humanité, Franceinfo, Le Parisien, Ouest-France, BFMTV), collectés chaque jour et dédupliqués par URL sur 7j. Les sigles courts (RN, PS, LR, LFI, PCF, UPR) sont détectés en casse stricte. La part de voix (%) est calculée séparément pour les candidats et pour les partis.</p>
+        </div>
+        <div>
+          <h3>Google News FR (when:7d)</h3>
+          <p>Flux RSS public Google News France (<code>hl=fr&amp;gl=FR</code>) sur 7 jours. Compte le nombre d'articles (<code>gnews_articles_7d</code>) et de médias distincts (<code>gnews_sources_7d</code>). <b>Limite :</b> Google News RSS plafonne chaque réponse à 100 articles max.</p>
+        </div>
+        <div>
+          <h3>Google Trends FR (0–100 normalisé)</h3>
+          <p><code>pytrends</code> en France (<code>geo=FR</code>, fenêtre 3 mois), moyenne des 7 derniers jours. Pour comparer plus de 5 entités, chaque catégorie est envoyée par lots de 4 + 1 terme pivot commun (« Assemblée nationale ») : <code>ratio = entité / pivot</code>, puis renormalisation 0–100 sur la catégorie (100 = leader de la semaine). Les très petits volumes face au leader d'un lot peuvent être arrondis à 0 par Google.</p>
+        </div>
+        <div>
+          <h3>Wikipédia FR &amp; YouTube FR</h3>
+          <p><b>Wikipédia :</b> API officielle Wikimedia Pageviews sur les 7 derniers jours complets (total + pic journalier). <b>YouTube :</b> API Data v3 (<code>regionCode=FR</code>, <code>relevanceLanguage=fr</code>), cumul des vues des vidéos publiées sur 7j (max 50 vidéos/entité).</p>
+        </div>
+        <div>
+          <h3>Base 100 &amp; Signaux de dynamique</h3>
+          <p><b>Base 100 :</b> chaque entité démarre à 100 sur sa première semaine non nulle, puis moyenne par famille politique. <b>Dynamique :</b> <code>PIC_MEDIATIQUE</code> si pic Wikipédia ≥ 2,5× la moyenne journalière ou +60 % sur 4 sem. ; <code>EN_HAUSSE</code> / <code>EN_BAISSE</code> si au moins 2 signaux varient de ±15 % sur 4 sem.</p>
+        </div>
+      </div>
+    </details>
 
     <section class="kpis" id="kpis"></section>
 
