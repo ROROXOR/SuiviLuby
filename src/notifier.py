@@ -1,4 +1,4 @@
-"""Génération du digest hebdomadaire Markdown + notifications Discord / Telegram / GitHub Summary."""
+"""Génération du digest hebdomadaire Markdown + notifications Telegram / GitHub Summary."""
 
 from __future__ import annotations
 
@@ -134,23 +134,11 @@ def write_digest_and_notify(
         except OSError as exc:
             logger.warning("[Notifier] Impossible d'écrire GITHUB_STEP_SUMMARY : %s", exc)
 
-    http = session if session is not None else requests.Session()
-
-    # Notification Discord (optionnelle)
-    discord_url = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
-    if discord_url:
-        try:
-            content = markdown[:1950] + ("\n…" if len(markdown) > 1950 else "")
-            resp = http.post(discord_url, json={"content": content}, timeout=15)
-            resp.raise_for_status()
-            logger.info("[Notifier] Digest envoyé sur Discord.")
-        except Exception as exc:  # noqa: BLE001
-            logger.error("[Notifier] Échec envoi Discord : %s", exc)
-
     # Notification Telegram (optionnelle)
     tg_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     tg_chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if tg_token and tg_chat_id:
+        http = session if session is not None else requests.Session()
         try:
             text = markdown[:4000] + ("\n…" if len(markdown) > 4000 else "")
             resp = http.post(

@@ -173,73 +173,78 @@ class ScryfallAdapter:
         return None
 
 
-class PokemonTCGAdapter:
-    """Adaptateur API Pokémon TCG (pokemontcg.io -> prix Cardmarket EUR ou TCGPlayer USD)."""
+class TCGdexAdapter:
+    """Adaptateur API TCGdex (gratuit, sans clé, prix Cardmarket EUR + TCGplayer USD)."""
 
-    name = "pokemontcg"
+    name = "tcgdex"
 
     def __init__(
         self,
         session: requests.Session | None = None,
         sleep_fn: Callable[[float], None] = time.sleep,
         sleep_sec: float | None = None,
-        api_key: str | None = None,
+        lang: str = "en",
         max_retries: int = 3,
     ) -> None:
         self.session = session if session is not None else requests.Session()
         self.sleep_fn = sleep_fn
-        self.sleep_sec = sleep_sec if sleep_sec is not None else get_float_env("POKEMONTCG_SLEEP_SEC", 1.0)
+        self.sleep_sec = sleep_sec if sleep_sec is not None else get_float_env("TCGDEX_SLEEP_SEC", 0.25)
+        self.lang = lang
         self.max_retries = max_retries
-        key = api_key if api_key is not None else os.getenv("POKEMONTCG_API_KEY", "").strip()
         self.headers = {
             "User-Agent": "SuiviLuby/1.0 (local hype observatory)",
             "Accept": "application/json",
         }
-        if key:
-            self.headers["X-Api-Key"] = key
 
     def supports(self, item: Item) -> bool:
         ref = (item.price_source_url_or_id or "").strip().lower()
-        return ref.startswith("pokemontcg:")
+        return ref.startswith("tcgdex:")
 
     @staticmethod
     def _extract_price(card_data: dict) -> tuple[str, str, float] | None:
-        cm = (card_data.get("cardmarket") or {}).get("prices") or {}
+        pricing = card_data.get("pricing") or {}
+
+        cm = pricing.get("cardmarket") or {}
+        cm_currency = str(cm.get("unit") or "EUR").upper()
         for field, ptype in [
-            ("trendPrice", "trend_price"),
-            ("averageSellPrice", "median_sold"),
+            ("trend", "trend_price"),
             ("avg30", "median_sold"),
-            ("lowPrice", "low_ask"),
+            ("avg7", "median_sold"),
+            ("avg", "median_sold"),
+            ("low", "low_ask"),
         ]:
             val = cm.get(field)
             if val not in (None, "", 0, 0.0):
-                return "EUR", ptype, float(val)
+                return cm_currency, ptype, float(val)
 
-        tcgp = (card_data.get("tcgplayer") or {}).get("prices") or {}
-        for variant in ("holofoil", "reverseHolofoil", "normal", "1stEditionHolofoil", "unlimitedHolofoil"):
+        tcgp = pricing.get("tcgplayer") or {}
+        tcgp_currency = str(tcgp.get("unit") or "USD").upper()
+        for variant in ("holofoil", "reverse-holofoil", "normal", "1st-edition-holofoil", "unlimited-holofoil"):
             vprices = tcgp.get(variant) or {}
-            for field, ptype in [("market", "trend_price"), ("mid", "median_sold"), ("low", "low_ask")]:
+            if not isinstance(vprices, dict):
+                continue
+            for field, ptype in [("marketPrice", "trend_price"), ("midPrice", "median_sold"), ("lowPrice", "low_ask")]:
                 val = vprices.get(field)
                 if val not in (None, "", 0, 0.0):
-                    return "USD", ptype, float(val)
+                    return tcgp_currency, ptype, float(val)
         return None
 
     def fetch(self, item: Item) -> PriceRecord | None:
         raw = (item.price_source_url_or_id or "").strip()
-        card_id = raw[len("pokemontcg:") :].strip()
+        card_id = raw[len("tcgdex:") :].strip()
         if not card_id:
             return None
 
-        url = f"https://api.pokemontcg.io/v2/cards/{card_id}"
+        url = f"https://api.tcgdex.net/v2/{self.lang}/cards/{card_id}"
         last_exc: Exception | None = None
 
         for attempt in range(1, self.max_retries + 1):
             try:
-                resp = self.session.get(url, headers=self.headers, timeout=20)
+                resp = self.session.get(url, headers=self.headers, timeout=15)
                 if resp.status_code in {429, 500, 502, 503, 504} and attempt < self.max_retries:
                     backoff = 2.0 * attempt
                     logger.warning(
-                        "[Prices/PokemonTCG] HTTP %d sur %s (tentative %d/%d) — pause %.1fs",
+                        "[Prices/TCGdex] HTTP %d sur %s (tentative %d/%d) — pause %.1fs",
                         resp.status_code,
                         card_id,
                         attempt,
@@ -250,15 +255,15 @@ class PokemonTCGAdapter:
                     continue
                 resp.raise_for_status()
                 self.sleep_fn(self.sleep_sec)
-                card_data = resp.json().get("data") or {}
+                card_data = resp.json() or {}
                 found = self._extract_price(card_data)
                 if found is None:
-                    logger.warning("[Prices/PokemonTCG] Aucun prix retourné pour %s (%s)", item.item_id, card_id)
+                    logger.warning("[Prices/TCGdex] Aucun prix retourné pour %s (%s)", item.item_id, card_id)
                     return None
                 currency, price_type, val = found
                 return PriceRecord(
                     item_id=item.item_id,
-                    source="pokemontcg",
+                    source="tcgdex",
                     currency=currency,
                     price_type=price_type,
                     price_value=val,
@@ -270,7 +275,7 @@ class PokemonTCGAdapter:
                     continue
                 break
 
-        raise RuntimeError(f"Échec PokemonTCG pour {card_id}: {last_exc}") from last_exc
+        raise RuntimeError(f"Échec TCGdex pour {card_id}: {last_exc}") from last_exc
 
 
 def _check_price_anomaly(
@@ -442,7 +447,7 @@ def collect_prices(
         if adapters is not None
         else [
             ScryfallAdapter(session=session, sleep_fn=sleep_fn),
-            PokemonTCGAdapter(session=session, sleep_fn=sleep_fn),
+            TCGdexAdapter(session=session, sleep_fn=sleep_fn),
         ]
     )
 

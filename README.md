@@ -2,7 +2,7 @@
 
 Observatoire **local-first & automatisé** (Python + SQLite + GitHub Actions) pour suivre chaque semaine un panier baromètre sur 5 marchés (**Sneakers, Pokémon, Magic, One Piece, Labubu**) en croisant trois signaux :
 
-1. **Prix & liquidité** : **Scryfall API** (Magic) + **Pokémon TCG API** (Cardmarket EUR) + saisie rapide hybride (`config/manual_prices.csv` ou onglet Streamlit dédié), avec conversion automatique **USD → EUR** (`api.frankfurter.app`) et détection d'anomalies (±50 %).
+1. **Prix & liquidité** : **Scryfall API** (Magic) + **TCGdex API** (Pokémon, gratuit sans clé, prix Cardmarket EUR) + saisie rapide hybride (`config/manual_prices.csv` ou onglet Streamlit dédié), avec conversion automatique **USD → EUR** (`api.frankfurter.app`) et détection d'anomalies (±50 %).
 2. **Recherche** : Google Trends — paires `culture` vs `finance` par référence + **1 requête ancre inter-marchés** comparant les 5 catégories sur la même échelle 0–100.
 3. **Contenu & discussion** : YouTube Data API v3 + Reddit (split hobby vs finance).
 
@@ -30,10 +30,10 @@ hype_observatory/
 │   ├── collector_trends.py    # Google Trends (paires + ancre 5 catégories + anti-429)
 │   ├── collector_youtube.py   # YouTube Data API v3 (new_videos_7d, views_7d)
 │   ├── collector_reddit.py    # Reddit (OAuth ou JSON public, split hobby/finance)
-│   ├── collector_prices.py    # Scryfall + Pokémon TCG + CSV manuel + FX EUR + anomalies
+│   ├── collector_prices.py    # Scryfall + TCGdex + CSV manuel + FX EUR + anomalies
 │   ├── analyzer.py            # Deltas 30j/90j, surchauffe, vélocité, divergence, base 100
 │   ├── html_report.py         # Générateur d'interface HTML interactive (SVG pur)
-│   └── notifier.py            # Digest Markdown + GitHub Summary + Discord / Telegram
+│   └── notifier.py            # Digest Markdown + GitHub Summary + Telegram
 ├── dashboard.py               # Interface Streamlit locale (inclut onglet Saisie rapide 2 min)
 ├── main.py                    # Orchestrateur hebdomadaire (--skip-existing par défaut, --force)
 └── tests/
@@ -78,9 +78,10 @@ pytest -v
 
 ## Automatisation 100 % cloud gratuit (GitHub Actions)
 
-Dans **Settings → Secrets and variables → Actions** de ton dépôt `ROROXOR/SuiviLuby`, ajoute au minimum :
-- `YOUTUBE_API_KEY` (obligatoire pour YouTube)
-- `POKEMONTCG_API_KEY` *(optionnel, gratuit sur https://dev.pokemontcg.io — améliore la fiabilité)*
-- `DISCORD_WEBHOOK_URL` ou `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` *(optionnel pour recevoir le digest hebdo en push)*
+Dans **Settings → Secrets and variables → Actions** de ton dépôt `ROROXOR/SuiviLuby`, ajoute uniquement :
+- `YOUTUBE_API_KEY` *(recommandé pour YouTube)*
+- `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` *(optionnel pour recevoir le digest hebdo sur Telegram)*
+
+*(Aucune clé requise pour Scryfall, TCGdex, Google Trends ni Reddit en JSON public.)*
 
 Le workflow [.github/workflows/weekly_collect.yml](.github/workflows/weekly_collect.yml) tourne ensuite **chaque dimanche à 21h00 UTC** (et est déclenchable à la main depuis l'onglet *Actions*), met à jour la base SQLite, les CSV, le digest dans le résumé du job et l'interface statique `docs/index.html`.

@@ -12,7 +12,7 @@ import pytest
 from main import main as cli_main
 from main import seed_demo_database
 from src.analyzer import run_analysis
-from src.collector_prices import FXConverter, PokemonTCGAdapter, ScryfallAdapter, collect_prices
+from src.collector_prices import FXConverter, ScryfallAdapter, TCGdexAdapter, collect_prices
 from src.collector_reddit import collect_reddit
 from src.collector_trends import collect_trends
 from src.collector_youtube import collect_youtube
@@ -123,7 +123,7 @@ def test_db_init_and_sync_items(tmp_path: Path) -> None:
     assert sheoldred.price_source_url_or_id == "scryfall:Sheoldred, the Apocalypse"
 
     charizard = next(i for i in items if i.item_id == "pkmn_151_charizard_sir")
-    assert charizard.price_source_url_or_id == "pokemontcg:sv3pt5-199"
+    assert charizard.price_source_url_or_id == "tcgdex:sv03.5-199"
 
 
 def test_collect_trends_paired_anchor_and_skip_existing(tmp_path: Path) -> None:
@@ -236,13 +236,13 @@ def test_collect_reddit_hobby_vs_finance(tmp_path: Path) -> None:
     assert metrics["finance_share_7d"] == pytest.approx(2 / 3, rel=1e-3)
 
 
-def test_prices_scryfall_pokemontcg_fx_and_anomaly(tmp_path: Path) -> None:
+def test_prices_scryfall_tcgdex_fx_and_anomaly(tmp_path: Path) -> None:
     db_path = tmp_path / "prices.db"
     init_db(db_path)
     sync_items_from_csv(ITEMS_CSV_PATH, db_path)
     items = get_active_items(db_path)
 
-    # Ancien prix pour déclencher une anomalie (+100%) sur snk_aj1_lost_found
+    # Ancien prix pour déclencher une anomalie (+105%) sur snk_aj1_lost_found
     insert_price_snapshot(
         collected_at="2026-12-14",
         item_id="snk_aj1_lost_found",
@@ -266,19 +266,18 @@ def test_prices_scryfall_pokemontcg_fx_and_anomaly(tmp_path: Path) -> None:
         if "frankfurter.app" in url:
             return _FakeResponse({"rates": {"EUR": 0.9}})
         if "api.scryfall.com" in url:
-            # Retourne USD pour vérifier la conversion automatique USD -> EUR
             return _FakeResponse({"prices": {"usd": "100.00"}})
-        if "api.pokemontcg.io" in url:
+        if "api.tcgdex.net" in url:
             attempts["pkmn"] += 1
             if attempts["pkmn"] == 1:
                 return _FakeResponse({}, status_code=502)  # test retry
-            return _FakeResponse({"data": {"cardmarket": {"prices": {"trendPrice": 235.5}}}})
+            return _FakeResponse({"pricing": {"cardmarket": {"unit": "EUR", "trend": 301.5}}})
         raise AssertionError(f"URL inattendue: {url}")
 
     session = _FakeSession(responder)
     adapters = [
         ScryfallAdapter(session=session, sleep_fn=lambda _: None),
-        PokemonTCGAdapter(session=session, sleep_fn=lambda _: None),
+        TCGdexAdapter(session=session, sleep_fn=lambda _: None),
     ]
     fx = FXConverter(session=session)
     anomalies: list[str] = []
@@ -310,7 +309,7 @@ def test_prices_scryfall_pokemontcg_fx_and_anomaly(tmp_path: Path) -> None:
     assert mtg_row["currency"] == "EUR"
     assert mtg_row["price_value"] == pytest.approx(90.0)
     assert pkmn_row["currency"] == "EUR"
-    assert pkmn_row["price_value"] == pytest.approx(235.5)
+    assert pkmn_row["price_value"] == pytest.approx(301.5)
 
 
 def test_analyzer_html_and_notifier(tmp_path: Path, monkeypatch) -> None:
@@ -338,9 +337,9 @@ def test_analyzer_html_and_notifier(tmp_path: Path, monkeypatch) -> None:
     assert "SuiviLuby" in html_text
     assert "lbb_fall_in_wild" in html_text
 
-    # Test notifier avec webhook Discord simulé
-    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://discord.example/webhook")
-    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    # Test notifier Telegram simulé
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:FAKE_TOKEN")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "999999")
     fake_http = _FakeSession(lambda *_a, **_k: _FakeResponse({}))
 
     digest = write_digest_and_notify(
@@ -354,6 +353,7 @@ def test_analyzer_html_and_notifier(tmp_path: Path, monkeypatch) -> None:
     assert "RETOURNEMENT_POTENTIEL" in digest
     assert "Anomalies de prix" in digest
     assert len(fake_http.posts) == 1
+    assert "api.telegram.org/bot123456:FAKE_TOKEN/sendMessage" in fake_http.posts[0][0]
 
     # Vérifie que le CLI main.py fonctionne sans erreur en mode --sources none --skip-analyze
     rc = cli_main(["--sources", "none", "--skip-analyze", "--db", str(db_path)])
