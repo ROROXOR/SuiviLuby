@@ -13,6 +13,7 @@ from suivipoliti.src.config import (
     DB_PATH,
     ENTITIES_BASE100_EXPORT_PATH,
     HTML_REPORT_PATH,
+    PRESS_ARTICLES_EXPORT_PATH,
     PRESS_BREAKDOWN_EXPORT_PATH,
     WEEKLY_EXPORT_PATH,
     today_iso,
@@ -27,15 +28,17 @@ class PolitiAnalysisOutput:
     weekly_df: pd.DataFrame
     entities_base100_df: pd.DataFrame
     press_breakdown_df: pd.DataFrame
+    press_articles_df: pd.DataFrame
     weekly_csv_path: Path
     base100_csv_path: Path
     press_breakdown_csv_path: Path
+    press_articles_csv_path: Path
     html_report_path: Path | None = None
 
 
 def _load_tables(
     db_path: Path | str,
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     with get_connection(db_path) as conn:
         entities_df = pd.read_sql_query(
             "SELECT * FROM entities WHERE active = 1 ORDER BY category, entity_id",
@@ -71,11 +74,22 @@ def _load_tables(
             conn,
             params=(since_iso,),
         )
+        press_articles_df = pd.read_sql_query(
+            """
+            SELECT m.entity_id, a.published_at, a.source_name, a.title, a.url
+            FROM press_mentions m
+            INNER JOIN press_articles a ON a.url_hash = m.url_hash
+            WHERE a.published_at >= ?
+            ORDER BY a.published_at DESC, a.source_name
+            """,
+            conn,
+            params=(since_iso,),
+        )
 
     if not attention_df.empty:
         attention_df["collected_dt"] = pd.to_datetime(attention_df["collected_at"])
 
-    return entities_df, attention_df, press_breakdown_df
+    return entities_df, attention_df, press_breakdown_df, press_articles_df
 
 
 def _metric_series(
@@ -325,24 +339,27 @@ def run_analysis(
     weekly_export_path: Path | str = WEEKLY_EXPORT_PATH,
     base100_export_path: Path | str = ENTITIES_BASE100_EXPORT_PATH,
     press_breakdown_export_path: Path | str = PRESS_BREAKDOWN_EXPORT_PATH,
+    press_articles_export_path: Path | str = PRESS_ARTICLES_EXPORT_PATH,
     html_export_path: Path | str | None = HTML_REPORT_PATH,
 ) -> PolitiAnalysisOutput:
     """Calcule les indicateurs politiques et génère les exports CSV + HTML statique."""
     from suivipoliti.src.html_report import generate_html_dashboard
 
-    entities_df, attention_df, press_breakdown_df = _load_tables(db_path)
+    entities_df, attention_df, press_breakdown_df, press_articles_df = _load_tables(db_path)
     weekly_df = build_weekly_entity_report(entities_df, attention_df)
     base100_df = build_entities_base100_series(entities_df, attention_df)
 
     w_path = Path(weekly_export_path)
     b_path = Path(base100_export_path)
     p_path = Path(press_breakdown_export_path)
-    for p in (w_path, b_path, p_path):
+    a_path = Path(press_articles_export_path)
+    for p in (w_path, b_path, p_path, a_path):
         p.parent.mkdir(parents=True, exist_ok=True)
 
     weekly_df.to_csv(w_path, index=False, encoding="utf-8")
     base100_df.to_csv(b_path, index=False, encoding="utf-8")
     press_breakdown_df.to_csv(p_path, index=False, encoding="utf-8")
+    press_articles_df.to_csv(a_path, index=False, encoding="utf-8")
 
     html_path: Path | None = None
     if html_export_path is not None:
@@ -350,22 +367,26 @@ def run_analysis(
             weekly_df=weekly_df,
             base100_df=base100_df,
             press_breakdown_df=press_breakdown_df,
+            press_articles_df=press_articles_df,
             attention_df=attention_df,
             output_path=html_export_path,
         )
 
     logger.info(
-        "[Analyzer] Exports SuiviPoliti générés : %s (%d entités), HTML=%s",
+        "[Analyzer] Exports SuiviPoliti générés : %s (%d entités, %d titres presse), HTML=%s",
         w_path,
         len(weekly_df),
+        len(press_articles_df),
         html_path,
     )
     return PolitiAnalysisOutput(
         weekly_df=weekly_df,
         entities_base100_df=base100_df,
         press_breakdown_df=press_breakdown_df,
+        press_articles_df=press_articles_df,
         weekly_csv_path=w_path,
         base100_csv_path=b_path,
         press_breakdown_csv_path=p_path,
+        press_articles_csv_path=a_path,
         html_report_path=html_path,
     )

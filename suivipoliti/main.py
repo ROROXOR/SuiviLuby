@@ -20,6 +20,7 @@ from suivipoliti.src.config import (
     ENTITIES_BASE100_EXPORT_PATH,
     ENTITIES_CSV_PATH,
     HTML_REPORT_PATH,
+    PRESS_ARTICLES_EXPORT_PATH,
     PRESS_BREAKDOWN_EXPORT_PATH,
     PRESS_FEEDS_CSV_PATH,
     WEEKLY_EXPORT_PATH,
@@ -153,6 +154,7 @@ def main(argv: list[str] | None = None) -> int:
             weekly_export_path=DATA_DIR / "demo_dashboard_weekly.csv",
             base100_export_path=DATA_DIR / "demo_dashboard_entities_base100.csv",
             press_breakdown_export_path=DATA_DIR / "demo_dashboard_press_breakdown.csv",
+            press_articles_export_path=DATA_DIR / "demo_dashboard_press_articles.csv",
             html_export_path=DATA_DIR / "demo_dashboard.html",
         )
         write_digest_and_notify(
@@ -241,6 +243,7 @@ def main(argv: list[str] | None = None) -> int:
                 weekly_export_path=WEEKLY_EXPORT_PATH,
                 base100_export_path=ENTITIES_BASE100_EXPORT_PATH,
                 press_breakdown_export_path=PRESS_BREAKDOWN_EXPORT_PATH,
+                press_articles_export_path=PRESS_ARTICLES_EXPORT_PATH,
                 html_export_path=HTML_REPORT_PATH,
             )
             write_digest_and_notify(

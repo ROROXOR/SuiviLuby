@@ -58,7 +58,7 @@ jobs:
         run: |
           git config user.name "SuiviPoliti Bot"
           git config user.email "actions@users.noreply.github.com"
-          git add -f suivipoliti/data/politi_tracker.db suivipoliti/data/dashboard_weekly.csv suivipoliti/data/dashboard_entities_base100.csv suivipoliti/data/dashboard_press_breakdown.csv suivipoliti/data/weekly_report.md docs/suivipoliti/index.html 2>/dev/null || true
+          git add -f suivipoliti/data/politi_tracker.db suivipoliti/data/dashboard_weekly.csv suivipoliti/data/dashboard_entities_base100.csv suivipoliti/data/dashboard_press_breakdown.csv suivipoliti/data/dashboard_press_articles.csv suivipoliti/data/weekly_report.md docs/suivipoliti/index.html 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "Aucun changement à committer."
           else

@@ -115,6 +115,7 @@ def test_db_init_and_sync_entities(tmp_path: Path) -> None:
     entities = get_active_entities(db_path)
     ids = {e.entity_id for e in entities}
     assert "cand_asselineau" in ids
+    assert "cand_lisnard" in ids
     assert "parti_upr" in ids
     assert {e.category for e in entities} == {"parti", "candidat"}
 
@@ -313,13 +314,16 @@ def test_politi_demo_analyzer_html_and_notifier(tmp_path: Path, monkeypatch) -> 
         weekly_export_path=tmp_path / "weekly.csv",
         base100_export_path=tmp_path / "base100.csv",
         press_breakdown_export_path=tmp_path / "press_breakdown.csv",
+        press_articles_export_path=tmp_path / "press_articles.csv",
         html_export_path=html_file,
     )
     assert len(out.weekly_df) >= 20
+    assert not out.press_articles_df.empty
     assert html_file.exists()
     html_text = html_file.read_text(encoding="utf-8")
     assert "SuiviPoliti" in html_text
     assert "François Asselineau" in html_text
+    assert "David Lisnard" in html_text
 
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:FAKE")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "999")

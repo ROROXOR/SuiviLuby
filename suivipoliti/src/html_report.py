@@ -63,6 +63,7 @@ def generate_html_dashboard(
     base100_df: pd.DataFrame,
     press_breakdown_df: pd.DataFrame,
     attention_df: pd.DataFrame,
+    press_articles_df: pd.DataFrame | None = None,
     output_path: Path | str = HTML_REPORT_PATH,
     title: str = "SuiviPoliti — Observatoire Politique FR",
 ) -> Path:
@@ -75,11 +76,25 @@ def generate_html_dashboard(
                 for _, r in grp.iterrows()
             ]
 
+    articles_by_entity: dict[str, list[dict[str, str]]] = {}
+    if press_articles_df is not None and not press_articles_df.empty:
+        for eid, grp in press_articles_df.groupby("entity_id"):
+            articles_by_entity[str(eid)] = [
+                {
+                    "date": str(r["published_at"]),
+                    "source": str(r["source_name"]),
+                    "title": str(r["title"]),
+                    "url": str(r["url"]),
+                }
+                for _, r in grp.head(15).iterrows()
+            ]
+
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "weekly": _clean_records(weekly_df),
         "base100": _clean_records(base100_df),
         "press_breakdown": breakdown_by_entity,
+        "press_articles": articles_by_entity,
         "histories": _build_histories(attention_df),
     }
 
@@ -340,9 +355,15 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
           <div class="legend" id="detailPressTrendsLegend"></div>
         </div>
       </div>
-      <div style="margin-top:16px;">
-        <div style="font-size:0.85rem;color:var(--muted);margin-bottom:8px;">Répartition par journal (7 derniers jours)</div>
-        <div id="detailPressSources"></div>
+      <div class="section-row" style="margin-top:16px;margin-bottom:0;">
+        <div>
+          <div style="font-size:0.85rem;color:var(--muted);margin-bottom:8px;">Répartition par journal (7 derniers jours)</div>
+          <div id="detailPressSources"></div>
+        </div>
+        <div>
+          <div style="font-size:0.85rem;color:var(--muted);margin-bottom:8px;">Derniers titres RSS sauvegardés (7j)</div>
+          <div id="detailPressArticles" style="max-height:240px;overflow-y:auto;"></div>
+        </div>
       </div>
     </section>
   </div>
@@ -619,6 +640,20 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
             <div class="bar-label">${s.source}</div>
             <div class="bar-track"><div class="bar-fill" style="width:${(s.mentions / maxM * 100).toFixed(1)}%"></div></div>
             <div class="bar-val">${s.mentions} art.</div>
+          </div>
+        `).join("");
+      }
+
+      const articles = (DATA.press_articles || {})[eid] || [];
+      const artEl = document.getElementById("detailPressArticles");
+      if (!articles.length) {
+        artEl.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">Aucun titre RSS enregistré sur les 7 derniers jours.</div>';
+      } else {
+        const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+        artEl.innerHTML = articles.map(a => `
+          <div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:0.82rem;">
+            <span style="color:var(--muted);">${esc(a.date)} · <b>${esc(a.source)}</b></span><br/>
+            <a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--text);text-decoration:none;">${esc(a.title)}</a>
           </div>
         `).join("");
       }

@@ -27,6 +27,7 @@ DB_PATH = DATA_DIR / "politi_tracker.db"
 WEEKLY_EXPORT_PATH = DATA_DIR / "dashboard_weekly.csv"
 ENTITIES_BASE100_EXPORT_PATH = DATA_DIR / "dashboard_entities_base100.csv"
 PRESS_BREAKDOWN_EXPORT_PATH = DATA_DIR / "dashboard_press_breakdown.csv"
+PRESS_ARTICLES_EXPORT_PATH = DATA_DIR / "dashboard_press_articles.csv"
 WEEKLY_REPORT_PATH = DATA_DIR / "weekly_report.md"
 HTML_REPORT_PATH = DOCS_DIR / "index.html"
 LOG_PATH = DATA_DIR / "politi_observatory.log"
@@ -48,6 +49,7 @@ __all__ = [
     "WEEKLY_EXPORT_PATH",
     "ENTITIES_BASE100_EXPORT_PATH",
     "PRESS_BREAKDOWN_EXPORT_PATH",
+    "PRESS_ARTICLES_EXPORT_PATH",
     "WEEKLY_REPORT_PATH",
     "HTML_REPORT_PATH",
     "LOG_PATH",

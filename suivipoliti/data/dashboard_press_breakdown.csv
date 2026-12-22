@@ -10,7 +10,7 @@ cand_bardella,leparisien,Le Parisien,1
 cand_glucksmann,liberation,Libération,10
 cand_glucksmann,leparisien,Le Parisien,8
 cand_glucksmann,20minutes,20 Minutes,3
-cand_glucksmann,bfmtv,BFMTV,2
+cand_glucksmann,bfmtv,BFMTV,3
 cand_glucksmann,france24,France 24,1
 cand_glucksmann,humanite,L'Humanité,1
 cand_glucksmann,lemonde,Le Monde,1
@@ -19,6 +19,14 @@ cand_lepen,leparisien,Le Parisien,2
 cand_lepen,france24,France 24,1
 cand_lepen,franceinfo,Franceinfo,1
 cand_lepen,lemonde,Le Monde,1
+cand_lisnard,leparisien,Le Parisien,16
+cand_lisnard,liberation,Libération,10
+cand_lisnard,bfmtv,BFMTV,5
+cand_lisnard,20minutes,20 Minutes,4
+cand_lisnard,franceinfo,Franceinfo,3
+cand_lisnard,lefigaro,Le Figaro,3
+cand_lisnard,humanite,L'Humanité,2
+cand_lisnard,france24,France 24,1
 cand_melenchon,leparisien,Le Parisien,9
 cand_melenchon,bfmtv,BFMTV,7
 cand_melenchon,liberation,Libération,5
@@ -41,14 +49,14 @@ cand_tondelier,humanite,L'Humanité,1
 cand_wauquiez,lemonde,Le Monde,1
 cand_wauquiez,leparisien,Le Parisien,1
 cand_zemmour,leparisien,Le Parisien,1
-parti_ecologistes,bfmtv,BFMTV,4
+parti_ecologistes,bfmtv,BFMTV,5
 parti_ecologistes,leparisien,Le Parisien,2
 parti_ecologistes,20minutes,20 Minutes,1
 parti_ecologistes,france24,France 24,1
 parti_ecologistes,lemonde,Le Monde,1
 parti_ecologistes,liberation,Libération,1
 parti_horizons,bfmtv,BFMTV,2
-parti_lfi,bfmtv,BFMTV,10
+parti_lfi,bfmtv,BFMTV,11
 parti_lfi,leparisien,Le Parisien,6
 parti_lfi,liberation,Libération,5
 parti_lfi,20minutes,20 Minutes,4

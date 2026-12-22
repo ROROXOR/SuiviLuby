@@ -41,7 +41,7 @@ if not active_db.exists():
     )
     st.stop()
 
-entities_df, attention_df, press_breakdown_df = _load_tables(active_db)
+entities_df, attention_df, press_breakdown_df, _press_articles_df = _load_tables(active_db)
 weekly_df = build_weekly_entity_report(entities_df, attention_df)
 base100_df = build_entities_base100_series(entities_df, attention_df)
 
