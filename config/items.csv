@@ -1,0 +1,16 @@
+item_id,category,name,tier,trend_query_culture,trend_query_finance,youtube_query,reddit_subreddit,price_source_url_or_id,active
+snk_aj1_lost_found,sneakers,Air Jordan 1 Lost & Found,blue_chip,Air Jordan 1 Lost and Found,resell Jordan 1 Lost and Found,Jordan 1 Lost and Found,Sneakers,manual,1
+snk_dunk_panda,sneakers,Nike Dunk Low Panda,retail_proxy,Nike Dunk Low Panda,resell Dunk Low Panda,Nike Dunk Low Panda,Sneakers,manual,1
+snk_asics_kayano14,sneakers,ASICS Gel-Kayano 14,hype,ASICS Gel-Kayano 14,resell ASICS Gel-Kayano 14,ASICS Gel-Kayano 14,Sneakers,manual,1
+pkmn_151_charizard_sir,pokemon,Dracaufeu 151 SIR,hype,Charizard 151 SIR,Charizard 151 price,Charizard 151 SIR Pokemon,pokemoncardcollectors|PokeInvesting,manual,1
+pkmn_umbreon_vmax_alt,pokemon,Noctali VMAX Alt,blue_chip,Umbreon VMAX Alt Art,Umbreon VMAX price,Umbreon VMAX Moonbreon,pokemoncardcollectors|PokeInvesting,manual,1
+pkmn_base_charizard,pokemon,Dracaufeu Set de Base,blue_chip,Base Set Charizard,Base Set Charizard price,Base Set Charizard Pokemon,pokemoncardcollectors|PokeInvesting,manual,1
+mtg_underground_sea,magic,Underground Sea,blue_chip,MTG Underground Sea,Underground Sea price,Underground Sea MTG,MagicTCG|mtgfinance,scryfall:Underground Sea|3ed,1
+mtg_the_one_ring,magic,The One Ring,hype,MTG The One Ring,The One Ring MTG price,The One Ring MTG,MagicTCG|mtgfinance,scryfall:The One Ring,1
+mtg_sheoldred_apocalypse,magic,"Sheoldred, the Apocalypse",retail_proxy,Sheoldred the Apocalypse,Sheoldred the Apocalypse price,Sheoldred the Apocalypse MTG,MagicTCG|mtgfinance,"scryfall:Sheoldred, the Apocalypse",1
+op_luffy_manga_op05,one_piece,Luffy Manga OP05-119,blue_chip,Luffy Manga OP05,Luffy Manga OP05 price,Luffy Manga OP05 One Piece TCG,OnePieceTCG,manual,1
+op_booster_box_op01,one_piece,Booster Box OP-01,hype,One Piece OP-01 Booster Box,One Piece OP-01 box price,One Piece OP-01 Booster Box,OnePieceTCG,manual,1
+op_shanks_manga_op01,one_piece,Shanks Manga OP01-120,blue_chip,Shanks Manga OP01,Shanks Manga OP01 price,Shanks Manga OP01 One Piece TCG,OnePieceTCG,manual,1
+lbb_exciting_macaron,labubu,Exciting Macaron (Blind Box),retail_proxy,Labubu Exciting Macaron,Labubu Exciting Macaron resell,Labubu Exciting Macaron,labubu,manual,1
+lbb_big_into_energy_secret,labubu,Big Into Energy (Secret),hype,Labubu Big Into Energy,Labubu Big Into Energy secret price,Labubu Big Into Energy secret,labubu,manual,1
+lbb_fall_in_wild,labubu,Fall in Wild,blue_chip,Labubu Fall in Wild,Labubu Fall in Wild price,Labubu Fall in Wild,labubu,manual,1
