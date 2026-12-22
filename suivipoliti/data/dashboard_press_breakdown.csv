@@ -8,12 +8,17 @@ cand_bardella,liberation,Libération,2
 cand_bardella,humanite,L'Humanité,1
 cand_bardella,leparisien,Le Parisien,1
 cand_glucksmann,liberation,Libération,10
+cand_glucksmann,bfmtv,BFMTV,8
 cand_glucksmann,leparisien,Le Parisien,8
-cand_glucksmann,20minutes,20 Minutes,3
-cand_glucksmann,bfmtv,BFMTV,3
+cand_glucksmann,20minutes,20 Minutes,4
+cand_glucksmann,lemonde,Le Monde,2
 cand_glucksmann,france24,France 24,1
+cand_glucksmann,franceinfo,Franceinfo,1
 cand_glucksmann,humanite,L'Humanité,1
-cand_glucksmann,lemonde,Le Monde,1
+cand_glucksmann,ouestfrance,Ouest-France,1
+cand_knafo,bfmtv,BFMTV,2
+cand_knafo,20minutes,20 Minutes,1
+cand_knafo,leparisien,Le Parisien,1
 cand_lepen,lefigaro,Le Figaro,2
 cand_lepen,leparisien,Le Parisien,2
 cand_lepen,france24,France 24,1
@@ -40,32 +45,40 @@ cand_philippe,bfmtv,BFMTV,3
 cand_philippe,leparisien,Le Parisien,3
 cand_philippe,20minutes,20 Minutes,1
 cand_philippe,franceinfo,Franceinfo,1
+cand_philippe,liberation,Libération,1
 cand_retailleau,leparisien,Le Parisien,2
 cand_retailleau,bfmtv,BFMTV,1
 cand_retailleau,liberation,Libération,1
 cand_tondelier,20minutes,20 Minutes,1
 cand_tondelier,france24,France 24,1
 cand_tondelier,humanite,L'Humanité,1
+cand_tondelier,ouestfrance,Ouest-France,1
 cand_wauquiez,lemonde,Le Monde,1
 cand_wauquiez,leparisien,Le Parisien,1
 cand_zemmour,leparisien,Le Parisien,1
-parti_ecologistes,bfmtv,BFMTV,5
+parti_ecologistes,bfmtv,BFMTV,8
 parti_ecologistes,leparisien,Le Parisien,2
+parti_ecologistes,liberation,Libération,2
 parti_ecologistes,20minutes,20 Minutes,1
 parti_ecologistes,france24,France 24,1
+parti_ecologistes,franceinfo,Franceinfo,1
+parti_ecologistes,humanite,L'Humanité,1
 parti_ecologistes,lemonde,Le Monde,1
-parti_ecologistes,liberation,Libération,1
+parti_ecologistes,ouestfrance,Ouest-France,1
 parti_horizons,bfmtv,BFMTV,2
-parti_lfi,bfmtv,BFMTV,11
+parti_lfi,bfmtv,BFMTV,14
 parti_lfi,leparisien,Le Parisien,6
+parti_lfi,franceinfo,Franceinfo,5
 parti_lfi,liberation,Libération,5
 parti_lfi,20minutes,20 Minutes,4
 parti_lfi,france24,France 24,4
-parti_lfi,franceinfo,Franceinfo,4
 parti_lfi,humanite,L'Humanité,4
 parti_lfi,lemonde,Le Monde,4
+parti_lfi,ouestfrance,Ouest-France,1
 parti_pcf,humanite,L'Humanité,1
+parti_ps,bfmtv,BFMTV,4
 parti_ps,liberation,Libération,4
+parti_ps,20minutes,20 Minutes,1
 parti_ps,leparisien,Le Parisien,1
 parti_reconquete,bfmtv,BFMTV,1
 parti_renaissance,liberation,Libération,1
@@ -73,8 +86,8 @@ parti_rn,leparisien,Le Parisien,11
 parti_rn,france24,France 24,8
 parti_rn,liberation,Libération,7
 parti_rn,bfmtv,BFMTV,5
+parti_rn,humanite,L'Humanité,4
 parti_rn,lemonde,Le Monde,4
 parti_rn,20minutes,20 Minutes,3
 parti_rn,franceinfo,Franceinfo,3
-parti_rn,humanite,L'Humanité,3
 parti_rn,lefigaro,Le Figaro,3
