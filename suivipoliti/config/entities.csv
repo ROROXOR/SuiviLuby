@@ -1,0 +1,24 @@
+entity_id,category,name,political_family,aliases,wikipedia_title,trends_query,youtube_query,gnews_query,active
+parti_lfi,parti,La France insoumise,gauche,La France insoumise|LFI,La_France_insoumise,La France insoumise,La France insoumise,"La France insoumise",1
+parti_ps,parti,Parti socialiste,gauche,Parti socialiste|PS,Parti_socialiste_(France),Parti socialiste,Parti socialiste,"Parti socialiste",1
+parti_ecologistes,parti,Les Écologistes,gauche,Les Écologistes|Les Ecologistes|EELV,Les_Écologistes,Les Écologistes,Les Écologistes,"Les Écologistes",1
+parti_pcf,parti,Parti communiste français,gauche,Parti communiste français|Parti communiste|PCF,Parti_communiste_français,Parti communiste français,Parti communiste français,"Parti communiste français",1
+parti_renaissance,parti,Renaissance,centre,parti Renaissance|Renaissance,Renaissance_(parti),Renaissance parti,parti Renaissance,"Renaissance" politique,1
+parti_horizons,parti,Horizons,centre,parti Horizons|Horizons,Horizons_(parti_politique),Horizons parti,Horizons parti politique,"Horizons" "Édouard Philippe",1
+parti_lr,parti,Les Républicains,droite,Les Républicains|Les Republicains|LR,Les_Républicains,Les Républicains,Les Républicains,"Les Républicains",1
+parti_rn,parti,Rassemblement national,droite_nationale,Rassemblement national|RN,Rassemblement_national,Rassemblement national,Rassemblement national,"Rassemblement national",1
+parti_reconquete,parti,Reconquête,droite_nationale,Reconquête|Reconquete,Reconquête_(parti_politique),Reconquête parti,Reconquête parti,"Reconquête" Zemmour,1
+parti_upr,parti,Union populaire républicaine,souverainiste,Union populaire républicaine|UPR,Union_populaire_républicaine_(2007),UPR Asselineau,Union populaire républicaine UPR,"Union populaire républicaine",1
+cand_melenchon,candidat,Jean-Luc Mélenchon,gauche,Jean-Luc Mélenchon|Mélenchon|Melenchon,Jean-Luc_Mélenchon,Jean-Luc Mélenchon,Jean-Luc Mélenchon,"Jean-Luc Mélenchon",1
+cand_glucksmann,candidat,Raphaël Glucksmann,gauche,Raphaël Glucksmann|Raphael Glucksmann|Glucksmann,Raphaël_Glucksmann,Raphaël Glucksmann,Raphaël Glucksmann,"Raphaël Glucksmann",1
+cand_faure,candidat,Olivier Faure,gauche,Olivier Faure,Olivier_Faure,Olivier Faure,Olivier Faure,"Olivier Faure",1
+cand_tondelier,candidat,Marine Tondelier,gauche,Marine Tondelier|Tondelier,Marine_Tondelier,Marine Tondelier,Marine Tondelier,"Marine Tondelier",1
+cand_roussel,candidat,Fabien Roussel,gauche,Fabien Roussel,Fabien_Roussel,Fabien Roussel,Fabien Roussel,"Fabien Roussel",1
+cand_attal,candidat,Gabriel Attal,centre,Gabriel Attal|Attal,Gabriel_Attal,Gabriel Attal,Gabriel Attal,"Gabriel Attal",1
+cand_philippe,candidat,Édouard Philippe,centre,Édouard Philippe|Edouard Philippe,Édouard_Philippe,Édouard Philippe,Édouard Philippe,"Édouard Philippe",1
+cand_retailleau,candidat,Bruno Retailleau,droite,Bruno Retailleau|Retailleau,Bruno_Retailleau,Bruno Retailleau,Bruno Retailleau,"Bruno Retailleau",1
+cand_wauquiez,candidat,Laurent Wauquiez,droite,Laurent Wauquiez|Wauquiez,Laurent_Wauquiez,Laurent Wauquiez,Laurent Wauquiez,"Laurent Wauquiez",1
+cand_lepen,candidat,Marine Le Pen,droite_nationale,Marine Le Pen,Marine_Le_Pen,Marine Le Pen,Marine Le Pen,"Marine Le Pen",1
+cand_bardella,candidat,Jordan Bardella,droite_nationale,Jordan Bardella|Bardella,Jordan_Bardella,Jordan Bardella,Jordan Bardella,"Jordan Bardella",1
+cand_zemmour,candidat,Éric Zemmour,droite_nationale,Éric Zemmour|Eric Zemmour|Zemmour,Éric_Zemmour,Éric Zemmour,Éric Zemmour,"Éric Zemmour",1
+cand_asselineau,candidat,François Asselineau,souverainiste,François Asselineau|Francois Asselineau|Asselineau,François_Asselineau,François Asselineau,François Asselineau,"François Asselineau",1

@@ -12,9 +12,9 @@ from typing import Callable, Protocol, Sequence
 
 import requests
 
-from src.collector_trends import CollectionResult
-from src.config import DB_PATH, MANUAL_PRICES_CSV_PATH, get_float_env, today_iso
-from src.db import (
+from common.types import CollectionResult
+from suiviluby.src.config import DB_PATH, MANUAL_PRICES_CSV_PATH, get_float_env, today_iso
+from suiviluby.src.db import (
     Item,
     get_active_items,
     get_latest_price_for_item,

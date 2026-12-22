@@ -1,0 +1,24 @@
+entity_id,category,name,political_family,press_mentions_7d,press_sources_7d,press_delta_4w_pct,gnews_articles_7d,wiki_views_7d,wiki_peak_day_7d,wiki_peak_ratio,wiki_delta_4w_pct,trends_score_fr,trends_delta_4w_pct,youtube_new_videos_7d,youtube_views_7d,content_velocity_4w,momentum_signal,press_share_7d_pct
+cand_asselineau,candidat,François Asselineau,souverainiste,0.0,0.0,,,8489.0,1332.0,1.1,,,,,,,STABLE,0.0
+cand_attal,candidat,Gabriel Attal,centre,6.0,5.0,,,10554.0,1992.0,1.32,,,,,,,STABLE,6.38
+cand_bardella,candidat,Jordan Bardella,droite_nationale,4.0,3.0,,,10999.0,1748.0,1.11,,,,,,,STABLE,4.26
+cand_faure,candidat,Olivier Faure,gauche,0.0,0.0,,,1223.0,212.0,1.21,,,,,,,STABLE,0.0
+cand_glucksmann,candidat,Raphaël Glucksmann,gauche,26.0,7.0,,,35296.0,7860.0,1.56,,,,,,,STABLE,27.66
+cand_lepen,candidat,Marine Le Pen,droite_nationale,7.0,5.0,,,28944.0,7513.0,1.82,,,,,,,STABLE,7.45
+cand_melenchon,candidat,Jean-Luc Mélenchon,gauche,33.0,9.0,,,36334.0,6449.0,1.24,,,,,,,STABLE,35.11
+cand_philippe,candidat,Édouard Philippe,centre,8.0,4.0,,,10523.0,2530.0,1.68,,,,,,,STABLE,8.51
+cand_retailleau,candidat,Bruno Retailleau,droite,4.0,3.0,,,12109.0,3065.0,1.77,,,,,,,STABLE,4.26
+cand_roussel,candidat,Fabien Roussel,gauche,0.0,0.0,,,8011.0,2382.0,2.08,,,,,,,STABLE,0.0
+cand_tondelier,candidat,Marine Tondelier,gauche,3.0,3.0,,,10092.0,3669.0,2.54,,,,,,,PIC_MEDIATIQUE,3.19
+cand_wauquiez,candidat,Laurent Wauquiez,droite,2.0,2.0,,,2407.0,440.0,1.28,,,,,,,STABLE,2.13
+cand_zemmour,candidat,Éric Zemmour,droite_nationale,1.0,1.0,,,50779.0,9177.0,1.27,,,,,,,STABLE,1.06
+parti_ecologistes,parti,Les Écologistes,gauche,10.0,6.0,,,2944.0,651.0,1.55,,,,,,,STABLE,9.26
+parti_horizons,parti,Horizons,centre,2.0,1.0,,,48.0,11.0,1.6,,,,,,,STABLE,1.85
+parti_lfi,parti,La France insoumise,gauche,41.0,8.0,,,10231.0,1650.0,1.13,,,,,,,STABLE,37.96
+parti_lr,parti,Les Républicains,droite,0.0,0.0,,,6535.0,1119.0,1.2,,,,,,,STABLE,0.0
+parti_pcf,parti,Parti communiste français,gauche,1.0,1.0,,,4560.0,706.0,1.08,,,,,,,STABLE,0.93
+parti_ps,parti,Parti socialiste,gauche,5.0,2.0,,,4557.0,760.0,1.17,,,,,,,STABLE,4.63
+parti_reconquete,parti,Reconquête,droite_nationale,1.0,1.0,,,5249.0,996.0,1.33,,,,,,,STABLE,0.93
+parti_renaissance,parti,Renaissance,centre,1.0,1.0,,,5839.0,1035.0,1.24,,,,,,,STABLE,0.93
+parti_rn,parti,Rassemblement national,droite_nationale,47.0,9.0,,,31268.0,8637.0,1.93,,,,,,,STABLE,43.52
+parti_upr,parti,Union populaire républicaine,souverainiste,0.0,0.0,,,1669.0,290.0,1.22,,,,,,,STABLE,0.0

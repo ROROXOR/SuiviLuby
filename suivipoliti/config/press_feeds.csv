@@ -1,0 +1,12 @@
+source_id,name,rss_url,active
+lemonde,Le Monde,https://www.lemonde.fr/politique/rss_full.xml,1
+lefigaro,Le Figaro,https://www.lefigaro.fr/rss/figaro_politique.xml,1
+liberation,Libération,https://www.liberation.fr/arc/outboundfeeds/rss-all/category/politique/?outputType=xml,1
+20minutes,20 Minutes,https://www.20minutes.fr/feeds/rss-politique.xml,1
+france24,France 24,https://www.france24.com/fr/france/rss,1
+lacroix,La Croix,https://www.la-croix.com/feeds/rss/france.xml,1
+humanite,L'Humanité,https://www.humanite.fr/sections/politique/feed,1
+franceinfo,Franceinfo,https://www.francetvinfo.fr/politique.rss,1
+leparisien,Le Parisien,https://feeds.leparisien.fr/leparisien/rss/politique,1
+ouestfrance,Ouest-France,https://www.ouest-france.fr/rss/une,1
+bfmtv,BFMTV,https://www.bfmtv.com/rss/politique/,1

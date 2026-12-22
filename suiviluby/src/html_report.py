@@ -10,7 +10,7 @@ from typing import Any
 
 import pandas as pd
 
-from src.config import HTML_REPORT_PATH
+from suiviluby.src.config import HTML_REPORT_PATH
 
 logger = logging.getLogger("suiviluby.html")
 

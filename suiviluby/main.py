@@ -9,16 +9,16 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-from src.analyzer import run_analysis
-from src.collector_prices import collect_prices
-from src.collector_reddit import collect_reddit
-from src.collector_trends import (
+from common.types import CollectionResult
+from suiviluby.src.analyzer import run_analysis
+from suiviluby.src.collector_prices import collect_prices
+from suiviluby.src.collector_reddit import collect_reddit
+from suiviluby.src.collector_trends import (
     DEFAULT_MARKET_ANCHOR_QUERIES,
-    CollectionResult,
     collect_trends,
 )
-from src.collector_youtube import collect_youtube
-from src.config import (
+from suiviluby.src.collector_youtube import collect_youtube
+from suiviluby.src.config import (
     CATEGORY_EXPORT_PATH,
     DATA_DIR,
     DB_PATH,
@@ -31,7 +31,7 @@ from src.config import (
     load_environment,
     setup_logging,
 )
-from src.db import (
+from suiviluby.src.db import (
     get_active_items,
     init_db,
     insert_attention_snapshots_bulk,
@@ -39,7 +39,7 @@ from src.db import (
     insert_price_snapshot,
     sync_items_from_csv,
 )
-from src.notifier import write_digest_and_notify
+from suiviluby.src.notifier import write_digest_and_notify
 
 ALL_SOURCES = ("trends", "youtube", "reddit", "prices")
 

@@ -9,15 +9,16 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from main import main as cli_main
-from main import seed_demo_database
-from src.analyzer import run_analysis
-from src.collector_prices import FXConverter, ScryfallAdapter, TCGdexAdapter, collect_prices
-from src.collector_reddit import collect_reddit
-from src.collector_trends import CollectionResult, collect_trends
-from src.collector_youtube import collect_youtube
-from src.config import ITEMS_CSV_PATH
-from src.db import (
+from common.types import CollectionResult
+from suiviluby.main import main as cli_main
+from suiviluby.main import seed_demo_database
+from suiviluby.src.analyzer import run_analysis
+from suiviluby.src.collector_prices import FXConverter, ScryfallAdapter, TCGdexAdapter, collect_prices
+from suiviluby.src.collector_reddit import collect_reddit
+from suiviluby.src.collector_trends import collect_trends
+from suiviluby.src.collector_youtube import collect_youtube
+from suiviluby.src.config import ITEMS_CSV_PATH
+from suiviluby.src.db import (
     get_active_items,
     get_connection,
     init_db,
@@ -25,7 +26,7 @@ from src.db import (
     insert_price_snapshot,
     sync_items_from_csv,
 )
-from src.notifier import write_digest_and_notify
+from suiviluby.src.notifier import write_digest_and_notify
 
 
 class _FakeTrendsClient:
@@ -81,9 +82,10 @@ class _FakeYouTubeClient:
 
 
 class _FakeResponse:
-    def __init__(self, payload: dict, status_code: int = 200) -> None:
+    def __init__(self, payload: dict, status_code: int = 200, content: bytes = b"") -> None:
         self._payload = payload
         self.status_code = status_code
+        self.content = content
         self.headers: dict[str, str] = {}
 
     def raise_for_status(self) -> None:
@@ -234,6 +236,45 @@ def test_collect_reddit_hobby_vs_finance(tmp_path: Path) -> None:
         }
     assert metrics["posts_7d"] == 3.0
     assert metrics["finance_share_7d"] == pytest.approx(2 / 3, rel=1e-3)
+
+
+def test_collect_reddit_rss_fallback_on_403(tmp_path: Path) -> None:
+    db_path = tmp_path / "reddit_rss.db"
+    init_db(db_path)
+    sync_items_from_csv(ITEMS_CSV_PATH, db_path)
+    items = get_active_items(db_path, categories=["sneakers"])[:1]
+
+    recent_iso = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    old_iso = (datetime.now(timezone.utc) - timedelta(days=20)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    atom_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><id>t3_abc1</id><updated>{recent_iso}</updated><title>Jordan 1</title></entry>
+      <entry><id>t3_old1</id><updated>{old_iso}</updated><title>Old post</title></entry>
+    </feed>""".encode("utf-8")
+
+    def responder(url, **_kwargs):
+        if "search.json" in url:
+            return _FakeResponse({}, status_code=403)
+        if "search/.rss" in url:
+            return _FakeResponse({}, status_code=200, content=atom_xml)
+        raise AssertionError(f"URL inattendue: {url}")
+
+    res = collect_reddit(
+        db_path=db_path,
+        items=items,
+        collected_at="2026-12-21",
+        session=_FakeSession(responder),
+        sleep_fn=lambda _: None,
+    )
+    assert res.succeeded == 1
+    assert res.rows_inserted == 1  # posts_7d uniquement (pas de faux 0 pour upvotes/comments)
+
+    with get_connection(db_path) as conn:
+        metrics = {
+            r["metric_name"]: r["metric_value"]
+            for r in conn.execute("SELECT metric_name, metric_value FROM attention_snapshots").fetchall()
+        }
+    assert metrics == {"posts_7d": 1.0}
 
 
 def test_prices_scryfall_tcgdex_fx_and_anomaly(tmp_path: Path) -> None:

@@ -8,10 +8,11 @@ __pycache__/
 
 # Secrets & logs locaux
 config/.env
+*/data/*.log
+*/data/*.db-journal
+*/data/*.db-wal
+*/data/demo_*
 data/*.log
-data/*.db-journal
-data/*.db-wal
-data/demo_*
 logs/
 
 # OS / IDE

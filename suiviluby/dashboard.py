@@ -6,18 +6,23 @@ Lancement : streamlit run dashboard.py
 from __future__ import annotations
 
 import csv
+import sys
 from pathlib import Path
+
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 import pandas as pd
 import streamlit as st
 
-from src.analyzer import (
+from suiviluby.src.analyzer import (
     _load_tables,
     build_category_base100_series,
     build_weekly_item_report,
 )
-from src.config import DATA_DIR, DB_PATH, MANUAL_PRICES_CSV_PATH, today_iso
-from src.db import insert_price_snapshot, price_snapshot_exists
+from suiviluby.src.config import DATA_DIR, DB_PATH, MANUAL_PRICES_CSV_PATH, today_iso
+from suiviluby.src.db import insert_price_snapshot, price_snapshot_exists
 
 st.set_page_config(page_title="SuiviLuby — Observatoire Multi-Marchés", layout="wide")
 

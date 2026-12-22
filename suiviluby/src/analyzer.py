@@ -9,14 +9,14 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.config import (
+from suiviluby.src.config import (
     CATEGORY_EXPORT_PATH,
     DB_PATH,
     HTML_REPORT_PATH,
     MARKET_TRENDS_EXPORT_PATH,
     WEEKLY_EXPORT_PATH,
 )
-from src.db import get_connection
+from suiviluby.src.db import get_connection
 
 logger = logging.getLogger("suiviluby.analyzer")
 
@@ -425,7 +425,7 @@ def run_analysis(
     html_export_path: Path | str | None = HTML_REPORT_PATH,
 ) -> AnalysisOutput:
     """Calcule tous les indicateurs et génère les exports CSV + HTML statique."""
-    from src.html_report import generate_html_dashboard
+    from suiviluby.src.html_report import generate_html_dashboard
 
     items_df, prices_df, attention_df, market_trends_df = _load_tables(db_path)
 

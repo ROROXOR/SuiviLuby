@@ -11,8 +11,13 @@ from typing import Sequence
 import pandas as pd
 import requests
 
-from src.collector_trends import CollectionResult
-from src.config import WEEKLY_REPORT_PATH, today_iso
+from common.notifier_base import (
+    send_telegram_html,
+    truncate_telegram_html as _truncate_telegram_html,
+    write_markdown_and_summary,
+)
+from common.types import CollectionResult
+from suiviluby.src.config import WEEKLY_REPORT_PATH, today_iso
 
 logger = logging.getLogger("suiviluby.notifier")
 
@@ -102,20 +107,6 @@ def build_weekly_digest_markdown(
 
     lines.append("")
     return "\n".join(lines)
-
-
-def _truncate_telegram_html(lines: Sequence[str], max_len: int = 4000) -> str:
-    """Assemble les lignes HTML sans dépasser la limite Telegram ni couper une balise."""
-    kept: list[str] = []
-    total = 0
-    for line in lines:
-        add = len(line) + (1 if kept else 0)
-        if total + add > max_len - 2:
-            kept.append("…")
-            break
-        kept.append(line)
-        total += add
-    return "\n".join(kept)
 
 
 def build_weekly_digest_telegram_html(
@@ -234,40 +225,14 @@ def write_digest_and_notify(
         collected_at=collected_at,
     )
 
-    out_path = Path(report_path)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(markdown, encoding="utf-8")
-    logger.info("[Notifier] Digest écrit : %s", out_path)
+    write_markdown_and_summary(markdown, report_path)
 
-    # Intégration native GitHub Actions Job Summary
-    gh_summary = os.getenv("GITHUB_STEP_SUMMARY", "").strip()
-    if gh_summary:
-        try:
-            with open(gh_summary, "a", encoding="utf-8") as handle:
-                handle.write(markdown + "\n")
-        except OSError as exc:
-            logger.warning("[Notifier] Impossible d'écrire GITHUB_STEP_SUMMARY : %s", exc)
-
-    # Notification Telegram (optionnelle)
-    tg_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    tg_chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-    if tg_token and tg_chat_id:
-        http = session if session is not None else requests.Session()
-        try:
-            text = build_weekly_digest_telegram_html(
-                weekly_df=weekly_df,
-                results=results,
-                anomalies=anomalies,
-                collected_at=collected_at,
-            )
-            resp = http.post(
-                f"https://api.telegram.org/bot{tg_token}/sendMessage",
-                json={"chat_id": tg_chat_id, "text": text, "parse_mode": "HTML"},
-                timeout=15,
-            )
-            resp.raise_for_status()
-            logger.info("[Notifier] Digest envoyé sur Telegram.")
-        except Exception as exc:  # noqa: BLE001
-            logger.error("[Notifier] Échec envoi Telegram : %s", exc)
+    tg_html = build_weekly_digest_telegram_html(
+        weekly_df=weekly_df,
+        results=results,
+        anomalies=anomalies,
+        collected_at=collected_at,
+    )
+    send_telegram_html(tg_html, session=session)
 
     return markdown

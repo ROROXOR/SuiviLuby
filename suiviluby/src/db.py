@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
-from src.config import DB_PATH, ITEMS_CSV_PATH, today_iso
+from suiviluby.src.config import DB_PATH, ITEMS_CSV_PATH, today_iso
 
 logger = logging.getLogger("suiviluby.db")
 

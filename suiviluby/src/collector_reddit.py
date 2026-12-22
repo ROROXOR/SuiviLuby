@@ -6,15 +6,16 @@ import logging
 import os
 import re
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
 import requests
 
-from src.collector_trends import CollectionResult
-from src.config import DB_PATH, get_float_env, today_iso
-from src.db import (
+from common.types import CollectionResult
+from suiviluby.src.config import DB_PATH, get_float_env, today_iso
+from suiviluby.src.db import (
     Item,
     attention_snapshot_exists,
     get_active_items,
@@ -63,6 +64,71 @@ def _get_oauth_token(
         return None
 
 
+def _parse_reddit_atom(xml_bytes: bytes | str) -> list[dict[str, Any]]:
+    """Parse un flux Atom Reddit (search/.rss) via la stdlib sans dépendance feedparser."""
+    root = ET.fromstring(xml_bytes)
+    posts: list[dict[str, Any]] = []
+    for elem in root.iter():
+        if elem.tag.rsplit("}", 1)[-1] != "entry":
+            continue
+        post_id = ""
+        pub_raw = ""
+        for child in elem:
+            cname = child.tag.rsplit("}", 1)[-1]
+            text = (child.text or "").strip()
+            if cname == "id" and not post_id:
+                post_id = text
+            elif cname in {"published", "updated"} and not pub_raw:
+                pub_raw = text
+
+        created_utc = 0.0
+        if pub_raw:
+            try:
+                created_utc = datetime.fromisoformat(pub_raw.replace("Z", "+00:00")).timestamp()
+            except ValueError:
+                created_utc = 0.0
+
+        posts.append(
+            {
+                "id": post_id,
+                "created_utc": created_utc,
+                "score": None,
+                "num_comments": None,
+                "_from_rss": True,
+            }
+        )
+    return posts
+
+
+def _search_subreddit_rss(
+    session: requests.Session,
+    subreddit: str,
+    query: str,
+    *,
+    user_agent: str,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> list[dict[str, Any]]:
+    """Recherche les posts des 7 derniers jours via le flux Atom public search/.rss."""
+    url = f"https://www.reddit.com/r/{subreddit}/search/.rss"
+    headers = {"User-Agent": user_agent}
+    params = {
+        "q": query,
+        "restrict_sr": "1",
+        "t": "week",
+        "sort": "new",
+    }
+    for attempt in range(1, 4):
+        resp = session.get(url, headers=headers, params=params, timeout=20)
+        if resp.status_code == 429 and attempt < 3:
+            retry_after = float(resp.headers.get("Retry-After", 10 * attempt))
+            logger.warning("[Reddit RSS] 429 sur r/%s — pause %.1fs", subreddit, retry_after)
+            sleep_fn(retry_after)
+            continue
+        resp.raise_for_status()
+        return _parse_reddit_atom(resp.content)
+    return []
+
+
 def _search_subreddit(
     session: requests.Session,
     subreddit: str,
@@ -70,9 +136,15 @@ def _search_subreddit(
     *,
     user_agent: str,
     oauth_token: str | None = None,
+    prefer_rss: bool = False,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> list[dict[str, Any]]:
-    """Recherche les posts des 7 derniers jours dans un subreddit donné."""
+    """Recherche les posts des 7 derniers jours (OAuth > JSON public > fallback Atom RSS)."""
+    if prefer_rss and not oauth_token:
+        return _search_subreddit_rss(
+            session, subreddit, query, user_agent=user_agent, sleep_fn=sleep_fn
+        )
+
     if oauth_token:
         url = f"https://oauth.reddit.com/r/{subreddit}/search"
         headers = {
@@ -93,6 +165,11 @@ def _search_subreddit(
 
     for attempt in range(1, 4):
         resp = session.get(url, headers=headers, params=params, timeout=20)
+        if resp.status_code == 403 and not oauth_token:
+            logger.info("[Reddit] 403 sur search.json (r/%s) — repli sur flux Atom search/.rss", subreddit)
+            return _search_subreddit_rss(
+                session, subreddit, query, user_agent=user_agent, sleep_fn=sleep_fn
+            )
         if resp.status_code == 429 and attempt < 3:
             retry_after = float(resp.headers.get("Retry-After", 10 * attempt))
             logger.warning("[Reddit] 429 sur r/%s — pause %.1fs", subreddit, retry_after)
@@ -125,6 +202,7 @@ def collect_reddit(
     user_agent = os.getenv("REDDIT_USER_AGENT", "SuiviLuby/1.0 (local hype observatory)")
     client_id = os.getenv("REDDIT_CLIENT_ID", "").strip()
     client_secret = os.getenv("REDDIT_CLIENT_SECRET", "").strip()
+    prefer_rss = os.getenv("REDDIT_MODE", "auto").strip().lower() == "rss"
     sleep_sec = get_float_env("REDDIT_SLEEP_SEC", 2.5)
 
     http = session if session is not None else requests.Session()
@@ -157,6 +235,7 @@ def collect_reddit(
             total_posts = 0
             total_upvotes = 0
             total_comments = 0
+            has_engagement_metrics = False
             hobby_posts = 0
             finance_posts = 0
             has_hobby_sub = any(s.lower() not in FINANCE_SUBREDDITS for s in subreddits)
@@ -169,6 +248,7 @@ def collect_reddit(
                     query,
                     user_agent=user_agent,
                     oauth_token=oauth_token,
+                    prefer_rss=prefer_rss,
                     sleep_fn=sleep_fn,
                 )
                 is_finance = subreddit.lower() in FINANCE_SUBREDDITS
@@ -184,8 +264,10 @@ def collect_reddit(
                         seen_ids.add(post_id)
 
                     total_posts += 1
-                    total_upvotes += int(post.get("score") or 0)
-                    total_comments += int(post.get("num_comments") or 0)
+                    if not post.get("_from_rss"):
+                        has_engagement_metrics = True
+                        total_upvotes += int(post.get("score") or 0)
+                        total_comments += int(post.get("num_comments") or 0)
                     if is_finance:
                         finance_posts += 1
                     else:
@@ -196,9 +278,14 @@ def collect_reddit(
 
             rows: list[tuple[str, str, str, str, float | None]] = [
                 (ts, item.item_id, "reddit", "posts_7d", float(total_posts)),
-                (ts, item.item_id, "reddit", "upvotes_7d", float(total_upvotes)),
-                (ts, item.item_id, "reddit", "comments_7d", float(total_comments)),
             ]
+            if has_engagement_metrics:
+                rows.extend(
+                    [
+                        (ts, item.item_id, "reddit", "upvotes_7d", float(total_upvotes)),
+                        (ts, item.item_id, "reddit", "comments_7d", float(total_comments)),
+                    ]
+                )
 
             if has_hobby_sub and has_finance_sub:
                 finance_share = round(finance_posts / (total_posts or 1), 4) if total_posts > 0 else 0.0

@@ -10,8 +10,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from src.config import DB_PATH, get_float_env, today_iso
-from src.db import (
+from common.trends_client import (
+    create_pytrends_client as _create_pytrends_client,
+    extract_recent_average as _extract_recent_average,
+    fetch_queries_with_retry as _fetch_queries_with_retry,
+)
+from common.types import CollectionResult
+from suiviluby.src.config import DB_PATH, get_float_env, today_iso
+from suiviluby.src.db import (
     Item,
     attention_snapshot_exists,
     get_active_items,
@@ -30,80 +36,6 @@ DEFAULT_MARKET_ANCHOR_QUERIES: dict[str, str] = {
     "one_piece": "One Piece TCG",
     "labubu": "Labubu",
 }
-
-
-@dataclass
-class CollectionResult:
-    source: str
-    processed: int = 0
-    succeeded: int = 0
-    skipped: int = 0
-    failed: int = 0
-    rows_inserted: int = 0
-    notes: str = ""
-
-
-def _create_pytrends_client(hl: str, tz: int) -> Any:
-    try:
-        from pytrends.request import TrendReq
-    except ImportError as exc:
-        raise RuntimeError(
-            "Le paquet 'pytrends' n'est pas installé. Exécute : pip install -r requirements.txt"
-        ) from exc
-    # Ne pas passer retries/backoff_factor : pytrends utilise method_whitelist (retiré dans urllib3>=2)
-    return TrendReq(hl=hl, tz=tz, timeout=(10, 25))
-
-
-def _extract_recent_average(df: Any, column: str, window_days: int = 7) -> float | None:
-    """Calcule la moyenne des 7 derniers jours disponibles sur une série Google Trends."""
-    if df is None or getattr(df, "empty", True) or column not in df.columns:
-        return None
-    series = df[column].dropna()
-    if series.empty:
-        return None
-    tail = series.tail(window_days)
-    if tail.empty:
-        return None
-    return round(float(tail.mean()), 2)
-
-
-def _fetch_queries_with_retry(
-    client: Any,
-    queries: list[str],
-    *,
-    label: str,
-    timeframe: str,
-    geo: str,
-    max_retries: int,
-    sleep_fn: Callable[[float], None],
-) -> Any:
-    last_error: Exception | None = None
-    for attempt in range(1, max_retries + 1):
-        try:
-            client.build_payload(queries, cat=0, timeframe=timeframe, geo=geo, gprop="")
-            return client.interest_over_time()
-        except Exception as exc:  # noqa: BLE001
-            last_error = exc
-            msg = str(exc).lower()
-            is_rate_limit = (
-                "429" in msg
-                or "too many" in msg
-                or "toomanyrequests" in exc.__class__.__name__.lower()
-            )
-            if is_rate_limit and attempt < max_retries:
-                backoff = (2 ** attempt) * 15.0 + random.uniform(2.0, 6.0)
-                logger.warning(
-                    "Google Trends 429 sur %s (tentative %d/%d) — pause %.1fs",
-                    label,
-                    attempt,
-                    max_retries,
-                    backoff,
-                )
-                sleep_fn(backoff)
-                continue
-            break
-
-    raise RuntimeError(f"Échec Google Trends pour {label}: {last_error}") from last_error
 
 
 def _fetch_item_trends(

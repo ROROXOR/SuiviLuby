@@ -8,9 +8,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
-from src.collector_trends import CollectionResult
-from src.config import DB_PATH, today_iso
-from src.db import (
+from common.types import CollectionResult
+from common.youtube_client import (
+    create_youtube_client as _create_youtube_client,
+    fetch_youtube_stats as _fetch_item_youtube_stats,
+)
+from suiviluby.src.config import DB_PATH, today_iso
+from suiviluby.src.db import (
     Item,
     attention_snapshot_exists,
     get_active_items,
@@ -18,68 +22,6 @@ from src.db import (
 )
 
 logger = logging.getLogger("suiviluby.youtube")
-
-
-def _create_youtube_client(api_key: str) -> Any:
-    try:
-        from googleapiclient.discovery import build
-    except ImportError as exc:
-        raise RuntimeError(
-            "Le paquet 'google-api-python-client' n'est pas installé. Exécute : pip install -r requirements.txt"
-        ) from exc
-    return build("youtube", "v3", developerKey=api_key, cache_discovery=False)
-
-
-def _fetch_item_youtube_stats(
-    youtube_client: Any,
-    query: str,
-    published_after_iso: str,
-    max_results: int = 50,
-) -> tuple[int, int, int]:
-    """Retourne (new_videos_7d, views_7d, quota_units_used)."""
-    search_resp = (
-        youtube_client.search()
-        .list(
-            q=query,
-            type="video",
-            publishedAfter=published_after_iso,
-            part="id",
-            maxResults=max_results,
-            order="date",
-        )
-        .execute()
-    )
-    quota_used = 100
-
-    video_ids: list[str] = []
-    seen: set[str] = set()
-    for entry in search_resp.get("items", []):
-        vid = (entry.get("id") or {}).get("videoId")
-        if vid and vid not in seen:
-            seen.add(vid)
-            video_ids.append(vid)
-
-    new_videos_7d = len(video_ids)
-    total_views = 0
-
-    if video_ids:
-        for i in range(0, len(video_ids), 50):
-            batch = video_ids[i : i + 50]
-            stats_resp = (
-                youtube_client.videos()
-                .list(id=",".join(batch), part="statistics")
-                .execute()
-            )
-            quota_used += 1
-            for video in stats_resp.get("items", []):
-                views_str = (video.get("statistics") or {}).get("viewCount")
-                if views_str is not None:
-                    try:
-                        total_views += int(views_str)
-                    except ValueError:
-                        pass
-
-    return new_videos_7d, total_views, quota_used
 
 
 def collect_youtube(
