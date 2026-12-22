@@ -1,10 +1,7 @@
 # SuiviPoliti — Digest hebdomadaire (2026-12-22)
 
 ## Santé de la collecte
-| Source | Traités | OK | Ignorés | Erreurs | Lignes | Détails |
-|---|---:|---:|---:|---:|---:|---|
-| `press_rss` | 11 | 11 | 0 | 0 | 187 | 141 nouveaux articles, 208 mentions |
-| `wikipedia` | 23 | 23 | 0 | 0 | 46 | — |
+_Aucune collecte exécutée sur ce run (analyse uniquement)._
 
 ## Pics médiatiques & dynamiques
 - ⚡ **[candidat] Marine Tondelier** — `PIC_MEDIATIQUE` (presse 7j : 3, Wikipédia 7j : 10,092)

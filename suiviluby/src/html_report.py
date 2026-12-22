@@ -202,6 +202,23 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     .b-NEUTRE, .b-DONNEES_INSUFFISANTES { background: rgba(147,163,199,0.15); color: var(--muted); border: 1px solid rgba(147,163,199,0.3); }
 
     .empty { color: var(--muted); padding: 48px 16px; text-align: center; font-size: 0.9rem; }
+    .info {
+      position: relative; display: inline-flex; align-items: center; justify-content: center;
+      width: 16px; height: 16px; margin-left: 6px; border-radius: 50%;
+      border: 1px solid var(--muted); color: var(--muted); font-size: 0.7rem; font-weight: 700;
+      font-style: normal; cursor: help; vertical-align: middle; line-height: 1;
+    }
+    .info:hover, .info:focus { border-color: var(--accent); color: var(--accent); outline: none; }
+    .info::after {
+      content: attr(data-tip); position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
+      width: 260px; max-width: 75vw; padding: 8px 10px; border-radius: 8px;
+      background: #070b17; border: 1px solid var(--border); color: var(--text);
+      font-size: 0.76rem; font-weight: 400; line-height: 1.4; white-space: normal; text-align: left;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 60;
+    }
+    .info:hover::after, .info:focus::after { opacity: 1; }
+    .info.tip-left::after { left: auto; right: 0; transform: none; }
+    .info.tip-right::after { left: 0; transform: none; }
     @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -225,7 +242,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     <section class="grid-2">
       <div class="card">
         <div class="card-head">
-          <h2>Comparaison inter-marchés (Base 100)</h2>
+          <h2>Comparaison inter-marchés (Base 100)<span class="info tip-right" tabindex="0" data-tip="Chaque référence est ramenée à 100 sur sa première semaine non nulle, puis moyennée par marché pour comparer des actifs de prix très différents.">i</span></h2>
           <select id="metricSelect">
             <option value="price_base100">Prix (Base 100)</option>
             <option value="trends_culture_base100">Google Trends — Culture</option>
@@ -240,7 +257,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 
       <div class="card">
         <div class="card-head">
-          <h2>Part de voix inter-marchés (Google Trends 0–100)</h2>
+          <h2>Part de voix inter-marchés (Google Trends 0–100)<span class="info tip-left" tabindex="0" data-tip="1 seule requête Google Trends groupant les 5 marchés ensemble (limite 5 termes) pour mesurer leur volume relatif sur la même échelle 0-100.">i</span></h2>
         </div>
         <div class="chart-box" id="marketChart"></div>
         <div class="legend" id="marketLegend"></div>
@@ -249,7 +266,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 
     <section class="card" style="margin-bottom:20px;">
       <div class="card-head">
-        <h2>Baromètre hebdomadaire (clique une ligne pour le détail)</h2>
+        <h2>Baromètre hebdomadaire (clique une ligne pour le détail)<span class="info tip-right" tabindex="0" data-tip="Prix : Scryfall (Magic), TCGdex/Cardmarket (Pokémon), saisie manuelle EUR (Sneakers/One Piece/Labubu) + taux BCE · Attention : Google Trends (paires culture/finance), YouTube Data API v3 et Reddit (OAuth/JSON/RSS).">i</span></h2>
       </div>
       <div class="table-wrap">
         <table>
@@ -258,15 +275,15 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
               <th data-sort="category">Catégorie</th>
               <th data-sort="name">Référence</th>
               <th data-sort="tier">Tier</th>
-              <th data-sort="latest_price" class="num">Prix</th>
+              <th data-sort="latest_price" class="num">Prix<span class="info" tabindex="0" data-tip="Prix EUR : Scryfall API (Magic, converti USD→EUR via BCE), TCGdex/Cardmarket (Pokémon), ou manual_prices.csv (Sneakers, One Piece, Labubu).">i</span></th>
               <th data-sort="price_delta_30d_pct" class="num">Δ 30j</th>
               <th data-sort="price_delta_90d_pct" class="num">Δ 90j</th>
-              <th data-sort="trends_score_culture" class="num">Culture</th>
-              <th data-sort="trends_score_finance" class="num">Finance</th>
-              <th data-sort="trends_overheating_ratio" class="num">Surchauffe</th>
-              <th data-sort="youtube_views_7d" class="num">Vues YT 7j</th>
-              <th data-sort="reddit_posts_7d" class="num">Posts Reddit</th>
-              <th data-sort="divergence_signal">Signal</th>
+              <th data-sort="trends_score_culture" class="num">Culture<span class="info" tabindex="0" data-tip="Moyenne 7j Google Trends sur la requête passion/collection, comparée dans le même appel à la requête Finance.">i</span></th>
+              <th data-sort="trends_score_finance" class="num">Finance<span class="info" tabindex="0" data-tip="Moyenne 7j Google Trends sur la requête prix/resell (même échelle 0-100 que Culture).">i</span></th>
+              <th data-sort="trends_overheating_ratio" class="num">Surchauffe<span class="info" tabindex="0" data-tip="Ratio Finance / (Culture + 1). Au-delà de 0,60, l'intérêt spéculatif domine l'intérêt organique.">i</span></th>
+              <th data-sort="youtube_views_7d" class="num">Vues YT 7j<span class="info" tabindex="0" data-tip="Cumul des vues des vidéos publiées sur les 7 derniers jours (YouTube Data API v3).">i</span></th>
+              <th data-sort="reddit_posts_7d" class="num">Posts Reddit<span class="info" tabindex="0" data-tip="Nombre de posts sur 7j dans les subreddits configurés (OAuth, JSON public ou repli Atom search/.rss).">i</span></th>
+              <th data-sort="divergence_signal">Signal<span class="info tip-left" tabindex="0" data-tip="RETOURNEMENT_POTENTIEL : prix proche du pic 90j mais attention en baisse. SURCHAUFFE_SPECULATIVE : ratio ≥ 0,60. EXPANSION / REFROIDISSEMENT : prix et attention alignés.">i</span></th>
             </tr>
           </thead>
           <tbody id="tableBody"></tbody>
@@ -537,7 +554,8 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       renderAll();
     });
     document.querySelectorAll("th[data-sort]").forEach(th => {
-      th.addEventListener("click", () => {
+      th.addEventListener("click", e => {
+        if (e.target.classList.contains("info")) return;
         const k = th.dataset.sort;
         if (sortKey === k) sortAsc = !sortAsc;
         else { sortKey = k; sortAsc = true; }

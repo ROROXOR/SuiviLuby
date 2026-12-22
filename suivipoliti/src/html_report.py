@@ -149,6 +149,23 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     .bar-track { flex: 1; background: var(--surface-2); height: 10px; border-radius: 999px; overflow: hidden; }
     .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
     .empty { color: var(--muted); padding: 40px 16px; text-align: center; font-size: 0.9rem; }
+    .info {
+      position: relative; display: inline-flex; align-items: center; justify-content: center;
+      width: 16px; height: 16px; margin-left: 6px; border-radius: 50%;
+      border: 1px solid var(--muted); color: var(--muted); font-size: 0.7rem; font-weight: 700;
+      font-style: normal; cursor: help; vertical-align: middle; line-height: 1;
+    }
+    .info:hover, .info:focus { border-color: var(--accent); color: var(--accent); outline: none; }
+    .info::after {
+      content: attr(data-tip); position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
+      width: 260px; max-width: 75vw; padding: 8px 10px; border-radius: 8px;
+      background: #070b17; border: 1px solid var(--border); color: var(--text);
+      font-size: 0.76rem; font-weight: 400; line-height: 1.4; white-space: normal; text-align: left;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45); opacity: 0; pointer-events: none; transition: opacity 0.12s; z-index: 60;
+    }
+    .info:hover::after, .info:focus::after { opacity: 1; }
+    .info.tip-left::after { left: auto; right: 0; transform: none; }
+    .info.tip-right::after { left: 0; transform: none; }
     @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -164,37 +181,62 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 
     <section class="kpis" id="kpis"></section>
 
-    <section class="filters">
-      <div id="catPills" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
-      <input class="search-box" id="searchInput" type="search" placeholder="Filtrer un parti ou candidat..." />
-    </section>
-
+    <h2 style="margin:0 0 12px;font-size:1.15rem;color:var(--accent);">Candidats à la présidentielle</h2>
     <section class="grid-2">
       <div class="card">
         <div class="card-head">
-          <h2>Évolution par famille politique (Base 100)</h2>
-          <select id="metricSelect">
+          <h2>Évolution Candidats (Base 100 par famille)<span class="info tip-right" tabindex="0" data-tip="Chaque candidat démarre à 100 sur sa première semaine non nulle, puis on fait la moyenne par famille politique pour comparer les dynamiques sans effet de taille.">i</span></h2>
+          <select id="candMetricSelect">
             <option value="press_base100">Presse FR — Mentions 7j</option>
             <option value="wiki_base100">Wikipédia FR — Vues 7j</option>
             <option value="trends_base100">Google Trends FR</option>
             <option value="youtube_base100">YouTube FR — Vues 7j</option>
           </select>
         </div>
-        <div class="chart-box" id="base100Chart"></div>
-        <div class="legend" id="base100Legend"></div>
+        <div class="chart-box" id="candBase100Chart"></div>
+        <div class="legend" id="candBase100Legend"></div>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h2>Top Part de voix Presse 7j (%)</h2>
+          <h2>Part de voix Presse 7j — Candidats (%)<span class="info tip-left" tabindex="0" data-tip="Mentions dans 11 flux RSS directs de journaux français (collecte quotidienne dédupliquée par URL sur 7j). Le % est calculé uniquement parmi les candidats suivis.">i</span></h2>
         </div>
-        <div id="pressTopBars"></div>
+        <div id="candPressTopBars"></div>
       </div>
+    </section>
+
+    <h2 style="margin:0 0 12px;font-size:1.15rem;color:var(--ok);">Partis politiques</h2>
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>Évolution Partis (Base 100 par famille)<span class="info tip-right" tabindex="0" data-tip="Chaque parti démarre à 100 sur sa première semaine non nulle, puis moyenne par famille politique. Permet de voir qui accélère ou ralentit sur 4+ semaines.">i</span></h2>
+          <select id="partiMetricSelect">
+            <option value="press_base100">Presse FR — Mentions 7j</option>
+            <option value="wiki_base100">Wikipédia FR — Vues 7j</option>
+            <option value="trends_base100">Google Trends FR</option>
+            <option value="youtube_base100">YouTube FR — Vues 7j</option>
+          </select>
+        </div>
+        <div class="chart-box" id="partiBase100Chart"></div>
+        <div class="legend" id="partiBase100Legend"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Part de voix Presse 7j — Partis (%)<span class="info tip-left" tabindex="0" data-tip="Mentions dans 11 flux RSS directs de journaux français (sigles courts RN/PS/LR/LFI/PCF/UPR détectés en casse stricte). Le % est calculé uniquement parmi les partis suivis.">i</span></h2>
+        </div>
+        <div id="partiPressTopBars"></div>
+      </div>
+    </section>
+
+    <section class="filters">
+      <div id="catPills" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+      <input class="search-box" id="searchInput" type="search" placeholder="Filtrer dans le tableau..." />
     </section>
 
     <section class="card" style="margin-bottom:20px;">
       <div class="card-head">
-        <h2>Baromètre hebdomadaire (clique une ligne pour le détail)</h2>
+        <h2>Baromètre hebdomadaire (clique une ligne pour le détail)<span class="info tip-right" tabindex="0" data-tip="Presse 7j : 11 flux RSS directs (dédupliqués quotidiennement) · GNews 7j : Google News RSS FR · Wikipédia 7j : API Wikimedia Pageviews FR · Trends FR : Google Trends (geo=FR) normalisé 0-100 via pivot « Assemblée nationale » · YT 7j : YouTube Data API v3 FR.">i</span></h2>
       </div>
       <div class="table-wrap">
         <table>
@@ -202,15 +244,15 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
             <tr>
               <th data-sort="category">Type</th>
               <th data-sort="name">Entité</th>
-              <th data-sort="press_mentions_7d" class="num">Presse 7j</th>
+              <th data-sort="press_mentions_7d" class="num">Presse 7j<span class="info" tabindex="0" data-tip="Nombre d'articles distincts mentionnant l'entité sur 7j dans les 11 flux RSS de journaux français.">i</span></th>
               <th data-sort="press_share_7d_pct" class="num">Part Presse</th>
-              <th data-sort="press_sources_7d" class="num">Journaux</th>
-              <th data-sort="gnews_articles_7d" class="num">GNews 7j</th>
-              <th data-sort="wiki_views_7d" class="num">Wikipédia 7j</th>
+              <th data-sort="press_sources_7d" class="num">Journaux<span class="info" tabindex="0" data-tip="Nombre de journaux distincts (sur 11) ayant mentionné l'entité sur 7j.">i</span></th>
+              <th data-sort="gnews_articles_7d" class="num">GNews 7j<span class="info" tabindex="0" data-tip="Articles trouvés sur 7j via Google News RSS France (complément presse élargi).">i</span></th>
+              <th data-sort="wiki_views_7d" class="num">Wikipédia 7j<span class="info" tabindex="0" data-tip="Pages vues réelles sur fr.wikipedia.org sur les 7 derniers jours complets (API Wikimedia).">i</span></th>
               <th data-sort="wiki_delta_4w_pct" class="num">Δ Wiki 4s</th>
-              <th data-sort="trends_score_fr" class="num">Trends FR</th>
-              <th data-sort="youtube_views_7d" class="num">Vues YT 7j</th>
-              <th data-sort="momentum_signal">Dynamique</th>
+              <th data-sort="trends_score_fr" class="num">Trends FR<span class="info" tabindex="0" data-tip="Google Trends France (geo=FR, 3 mois) comparé par lots de 4 + pivot « Assemblée nationale », renormalisé 0-100 par catégorie.">i</span></th>
+              <th data-sort="youtube_views_7d" class="num">Vues YT 7j<span class="info" tabindex="0" data-tip="Cumul des vues des vidéos publiées sur 7j (YouTube Data API v3, région FR, langue fr).">i</span></th>
+              <th data-sort="momentum_signal">Dynamique<span class="info tip-left" tabindex="0" data-tip="PIC_MEDIATIQUE : pic Wikipédia ≥ 2,5× la moyenne journalière ou +60%/4s. EN_HAUSSE / EN_BAISSE : ≥ 2 signaux à ±15% sur 4 sem.">i</span></th>
             </tr>
           </thead>
           <tbody id="tableBody"></tbody>
@@ -252,8 +294,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     };
     const CAT_LABELS = { parti: "Parti", candidat: "Candidat" };
 
-    let selectedCat = "candidat";
-    if (!DATA.weekly.some(r => r.category === "candidat")) selectedCat = "all";
+    let selectedCat = DATA.weekly.some(r => r.category === "candidat") ? "candidat" : "parti";
     let searchTerm = "";
     let sortKey = "press_mentions_7d";
     let sortAsc = false;
@@ -320,27 +361,28 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 
     function filteredRows() {
       return DATA.weekly.filter(r => {
-        if (selectedCat !== "all" && r.category !== selectedCat) return false;
+        if (r.category !== selectedCat) return false;
         if (searchTerm && !(r.name.toLowerCase().includes(searchTerm) || r.entity_id.toLowerCase().includes(searchTerm))) return false;
         return true;
       });
     }
 
-    function renderKPIs(rows) {
-      const pics = rows.filter(r => r.momentum_signal === "PIC_MEDIATIQUE").length;
-      const hausses = rows.filter(r => r.momentum_signal === "EN_HAUSSE").length;
-      const totalPress = rows.reduce((acc, r) => acc + (r.press_mentions_7d || 0), 0);
+    function renderKPIs() {
+      const cands = DATA.weekly.filter(r => r.category === "candidat");
+      const partis = DATA.weekly.filter(r => r.category === "parti");
+      const pics = DATA.weekly.filter(r => r.momentum_signal === "PIC_MEDIATIQUE").length;
+      const totalPress = DATA.weekly.reduce((acc, r) => acc + (r.press_mentions_7d || 0), 0);
       document.getElementById("kpis").innerHTML = `
-        <div class="kpi"><div class="kpi-label">Entités suivies</div><div class="kpi-val">${rows.length}</div></div>
+        <div class="kpi"><div class="kpi-label">Candidats suivis</div><div class="kpi-val">${cands.length}</div></div>
+        <div class="kpi"><div class="kpi-label">Partis suivis</div><div class="kpi-val">${partis.length}</div></div>
         <div class="kpi"><div class="kpi-label">Mentions Presse 7j</div><div class="kpi-val">${fmtInt(totalPress)}</div></div>
         <div class="kpi"><div class="kpi-label">Pics médiatiques</div><div class="kpi-val" style="color:var(--warn)">${pics}</div></div>
-        <div class="kpi"><div class="kpi-label">En hausse (4 sem.)</div><div class="kpi-val" style="color:var(--ok)">${hausses}</div></div>
       `;
     }
 
-    function renderBase100() {
-      const metric = document.getElementById("metricSelect").value;
-      const rows = DATA.base100.filter(r => selectedCat === "all" || r.category === selectedCat);
+    function renderBase100ForCategory(category, selectId, chartId, legendId) {
+      const metric = document.getElementById(selectId).value;
+      const rows = DATA.base100.filter(r => r.category === category);
       const weeks = [...new Set(rows.map(r => r.week))].sort();
       const families = [...new Set(rows.map(r => r.political_family))].sort();
       const series = families.map(fam => {
@@ -351,12 +393,13 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
         });
         return { label: fam, color: FAMILY_COLORS[fam] || "#94a3b8", values: weeks.map(w => byWeek[w]) };
       });
-      renderSVGLineChart("base100Chart", "base100Legend", weeks, series);
+      renderSVGLineChart(chartId, legendId, weeks, series);
     }
 
-    function renderPressTopBars(rows) {
-      const top = [...rows].filter(r => (r.press_mentions_7d || 0) > 0).sort((a, b) => (b.press_mentions_7d || 0) - (a.press_mentions_7d || 0)).slice(0, 8);
-      const el = document.getElementById("pressTopBars");
+    function renderPressTopBarsForCategory(category, containerId) {
+      const rows = DATA.weekly.filter(r => r.category === category && (r.press_mentions_7d || 0) > 0);
+      const top = [...rows].sort((a, b) => (b.press_mentions_7d || 0) - (a.press_mentions_7d || 0)).slice(0, 10);
+      const el = document.getElementById(containerId);
       if (!top.length) { el.innerHTML = '<div class="empty">Aucune mention presse enregistrée sur la fenêtre.</div>'; return; }
       const maxVal = top[0].press_mentions_7d || 1;
       el.innerHTML = top.map(r => `
@@ -431,18 +474,20 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     function renderPills() {
-      const cats = ["all", "candidat", "parti"];
+      const cats = ["candidat", "parti"];
       const el = document.getElementById("catPills");
-      el.innerHTML = cats.map(c => `<button class="pill ${c === selectedCat ? "active" : ""}" data-cat="${c}">${c === "all" ? "Tous" : (CAT_LABELS[c] + "s")}</button>`).join("");
+      el.innerHTML = cats.map(c => `<button class="pill ${c === selectedCat ? "active" : ""}" data-cat="${c}">${CAT_LABELS[c]}s</button>`).join("");
       el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { selectedCat = b.dataset.cat; renderAll(); }));
     }
 
     function renderAll() {
       const rows = filteredRows();
+      renderKPIs();
+      renderBase100ForCategory("candidat", "candMetricSelect", "candBase100Chart", "candBase100Legend");
+      renderPressTopBarsForCategory("candidat", "candPressTopBars");
+      renderBase100ForCategory("parti", "partiMetricSelect", "partiBase100Chart", "partiBase100Legend");
+      renderPressTopBarsForCategory("parti", "partiPressTopBars");
       renderPills();
-      renderKPIs(rows);
-      renderBase100();
-      renderPressTopBars(rows);
       if (!selectedId || !rows.some(r => r.entity_id === selectedId)) {
         selectedId = rows[0] ? rows[0].entity_id : null;
       }
@@ -450,9 +495,15 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       if (selectedId) renderDetail(selectedId);
     }
 
-    document.getElementById("metricSelect").addEventListener("change", renderBase100);
+    document.getElementById("candMetricSelect").addEventListener("change", () =>
+      renderBase100ForCategory("candidat", "candMetricSelect", "candBase100Chart", "candBase100Legend")
+    );
+    document.getElementById("partiMetricSelect").addEventListener("change", () =>
+      renderBase100ForCategory("parti", "partiMetricSelect", "partiBase100Chart", "partiBase100Legend")
+    );
     document.getElementById("searchInput").addEventListener("input", e => { searchTerm = e.target.value.trim().toLowerCase(); renderAll(); });
-    document.querySelectorAll("th[data-sort]").forEach(th => th.addEventListener("click", () => {
+    document.querySelectorAll("th[data-sort]").forEach(th => th.addEventListener("click", e => {
+      if (e.target.classList.contains("info")) return;
       const k = th.dataset.sort;
       if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = false; }
       renderAll();
