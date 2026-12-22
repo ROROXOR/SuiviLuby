@@ -251,17 +251,36 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
     </section>
 
-    <!-- 3. Nuage de points Presse vs Wikipédia -->
+    <!-- 3. Nuage de points dynamique (X vs Y) -->
     <section class="section-row">
       <div class="card">
         <div class="card-head">
-          <h2>Presse 7j vs Wikipédia 7j — Candidats<span class="info tip-right" tabindex="0" data-tip="Axe X : mentions presse RSS (7j). Axe Y : vues Wikipédia FR (7j). En haut à gauche : forte curiosité du public malgré peu d'articles. En bas à droite : forte présence presse mais curiosité Wikipédia plus modérée.">i</span></h2>
+          <h2>Nuage de points — Candidats<span class="info tip-right" tabindex="0" data-tip="Croise librement deux indicateurs (Axe X vs Axe Y) sur les candidats. Clique un point pour ouvrir son détail en bas de page.">i</span></h2>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:0.78rem;color:var(--muted);">
+            <span>X:</span>
+            <select id="scatterXSelect">
+              <option value="press_mentions_7d" selected>Presse FR (7j)</option>
+              <option value="wiki_views_7d">Wikipédia FR (7j)</option>
+              <option value="trends_score_fr">Google Trends FR</option>
+              <option value="youtube_views_7d">YouTube FR (7j)</option>
+              <option value="gnews_articles_7d">Google News (7j)</option>
+            </select>
+            <span>Y:</span>
+            <select id="scatterYSelect">
+              <option value="press_mentions_7d">Presse FR (7j)</option>
+              <option value="wiki_views_7d" selected>Wikipédia FR (7j)</option>
+              <option value="trends_score_fr">Google Trends FR</option>
+              <option value="youtube_views_7d">YouTube FR (7j)</option>
+              <option value="gnews_articles_7d">Google News (7j)</option>
+            </select>
+          </div>
         </div>
         <div class="chart-box" id="candScatter"></div>
       </div>
       <div class="card">
         <div class="card-head">
-          <h2>Presse 7j vs Wikipédia 7j — Partis<span class="info tip-left" tabindex="0" data-tip="Croisement couverture presse (X) vs curiosité Wikipédia FR (Y) pour les partis politiques. Cliquez un point pour afficher son détail ci-dessous.">i</span></h2>
+          <h2>Nuage de points — Partis<span class="info tip-left" tabindex="0" data-tip="Même croisement X vs Y appliqué uniquement aux partis politiques (synchronisé avec les sélecteurs de gauche).">i</span></h2>
+          <span style="font-size:0.78rem;color:var(--muted);" id="partiScatterLabel">Presse FR (7j) vs Wikipédia FR (7j)</span>
         </div>
         <div class="chart-box" id="partiScatter"></div>
       </div>
@@ -343,6 +362,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     <section class="card" id="detailSection">
       <div class="card-head">
         <h2 id="detailTitle">Détail historique</h2>
+        <select id="detailEntitySelect"></select>
       </div>
       <div class="section-row" style="margin-bottom:0;">
         <div>
@@ -393,7 +413,20 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       candidat: { key: "press_mentions_7d", asc: false },
       parti: { key: "press_mentions_7d", asc: false },
     };
-    let selectedId = DATA.weekly[0] ? DATA.weekly[0].entity_id : null;
+    const defaultEntity = [...DATA.weekly].sort((a, b) => (b.press_mentions_7d || 0) - (a.press_mentions_7d || 0))[0];
+    let selectedId = defaultEntity ? defaultEntity.entity_id : null;
+
+    const detailSel = document.getElementById("detailEntitySelect");
+    detailSel.innerHTML = [...DATA.weekly]
+      .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
+      .map(r => `<option value="${r.entity_id}">[${CAT_LABELS[r.category] || r.category}] ${r.name} (${fmtInt(r.press_mentions_7d || 0)} art.)</option>`)
+      .join("");
+    if (selectedId) detailSel.value = selectedId;
+    detailSel.addEventListener("change", () => {
+      selectedId = detailSel.value;
+      renderDetail(selectedId);
+      renderTables();
+    });
 
     document.getElementById("stamp").textContent = "Mis à jour : " + DATA.generated_at;
     document.getElementById("familyLegend").innerHTML = Object.entries(FAMILY_LABELS)
@@ -450,16 +483,16 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       }));
     }
 
-    function renderScatter(rows, containerId) {
+    function renderScatter(rows, containerId, xKey, yKey, xLabel, yLabel) {
       const container = document.getElementById(containerId);
-      const pts = rows.filter(r => r.press_mentions_7d !== null && r.wiki_views_7d !== null && (r.press_mentions_7d > 0 || r.wiki_views_7d > 0));
+      const pts = rows.filter(r => r[xKey] !== null && r[xKey] !== undefined && r[yKey] !== null && r[yKey] !== undefined && (Number(r[xKey]) > 0 || Number(r[yKey]) > 0));
       if (!pts.length) {
-        container.innerHTML = '<div class="empty">Données Presse + Wikipédia insuffisantes pour le nuage de points.</div>';
+        container.innerHTML = '<div class="empty">Données insuffisantes pour ce couple d’indicateurs.</div>';
         return;
       }
-      const W = 560, H = 250, padL = 56, padR = 24, padT = 18, padB = 36;
-      const maxX = Math.max(...pts.map(p => Number(p.press_mentions_7d)), 1) * 1.1;
-      const maxY = Math.max(...pts.map(p => Number(p.wiki_views_7d)), 1) * 1.1;
+      const W = 560, H = 260, padL = 62, padR = 24, padT = 18, padB = 38;
+      const maxX = Math.max(...pts.map(p => Number(p[xKey])), 1) * 1.1;
+      const maxY = Math.max(...pts.map(p => Number(p[yKey])), 1) * 1.1;
       const xPos = v => padL + (v / maxX) * (W - padL - padR);
       const yPos = v => padT + (1 - v / maxY) * (H - padT - padB);
 
@@ -472,20 +505,21 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
         const xv = (maxX * t) / 4;
         const x = xPos(xv);
         grid += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="#243054" stroke-dasharray="3,3" />`;
-        grid += `<text x="${x}" y="${H - 14}" text-anchor="middle" fill="#93a3c7" font-size="10">${Math.round(xv)}</text>`;
+        grid += `<text x="${x}" y="${H - 16}" text-anchor="middle" fill="#93a3c7" font-size="10">${Math.round(xv).toLocaleString("fr-FR")}</text>`;
       }
-      grid += `<text x="${(padL + W - padR) / 2}" y="${H - 2}" text-anchor="middle" fill="#93a3c7" font-size="10">Mentions Presse FR (7j)</text>`;
+      grid += `<text x="${(padL + W - padR) / 2}" y="${H - 2}" text-anchor="middle" fill="#93a3c7" font-size="10">${xLabel}</text>`;
+      grid += `<text x="12" y="${(padT + H - padB) / 2}" text-anchor="middle" fill="#93a3c7" font-size="10" transform="rotate(-90 12 ${(padT + H - padB) / 2})">${yLabel}</text>`;
 
       let dots = "";
       pts.forEach(p => {
-        const cx = xPos(Number(p.press_mentions_7d));
-        const cy = yPos(Number(p.wiki_views_7d));
+        const cx = xPos(Number(p[xKey]));
+        const cy = yPos(Number(p[yKey]));
         const color = FAMILY_COLORS[p.political_family] || "#60a5fa";
         const shortName = p.name.split(" ").slice(-1)[0];
         const anchor = cx > W - 110 ? "end" : "start";
         const dx = anchor === "end" ? -8 : 8;
         dots += `<g class="scatter-pt" data-id="${p.entity_id}" style="cursor:pointer;">`;
-        dots += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" fill="${color}" fill-opacity="0.85" stroke="#0b1020" stroke-width="1.5"><title>${p.name} — Presse: ${fmtInt(p.press_mentions_7d)}, Wikipédia: ${fmtInt(p.wiki_views_7d)}</title></circle>`;
+        dots += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="6" fill="${color}" fill-opacity="0.85" stroke="#0b1020" stroke-width="1.5"><title>${p.name} — ${xLabel}: ${fmtInt(p[xKey])}, ${yLabel}: ${fmtInt(p[yKey])}</title></circle>`;
         dots += `<text x="${(cx + dx).toFixed(1)}" y="${(cy + 3).toFixed(1)}" text-anchor="${anchor}" fill="#e8edf8" font-size="10">${shortName}</text>`;
         dots += `</g>`;
       });
@@ -496,6 +530,17 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
         renderDetail(selectedId);
         renderTables();
       }));
+    }
+
+    function renderScatterBoth() {
+      const xSel = document.getElementById("scatterXSelect");
+      const ySel = document.getElementById("scatterYSelect");
+      const xKey = xSel.value, yKey = ySel.value;
+      const xLbl = xSel.options[xSel.selectedIndex].text;
+      const yLbl = ySel.options[ySel.selectedIndex].text;
+      document.getElementById("partiScatterLabel").textContent = `${xLbl} vs ${yLbl}`;
+      renderScatter(rowsFor("candidat"), "candScatter", xKey, yKey, xLbl, yLbl);
+      renderScatter(rowsFor("parti"), "partiScatter", xKey, yKey, xLbl, yLbl);
     }
 
     function renderSVGLineChart(containerId, legendId, labels, seriesList) {
@@ -614,6 +659,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     function renderDetail(eid) {
       const ent = DATA.weekly.find(r => r.entity_id === eid);
       if (!ent) return;
+      document.getElementById("detailEntitySelect").value = eid;
       document.getElementById("detailTitle").textContent = `Détail — [${CAT_LABELS[ent.category] || ent.category}] ${ent.name}`;
       const h = DATA.histories[eid] || {};
       const wiki = h.wiki || [];
@@ -623,7 +669,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       const trends = h.trends || [];
       const dates = [...new Set([...press.map(p => p.date), ...trends.map(t => t.date)])].sort();
       const pMap = Object.fromEntries(press.map(p => [p.date, p.value]));
-      const tMap = Object.fromEntries(trends.map(p => [t.date, t.value]));
+      const tMap = Object.fromEntries(trends.map(t => [t.date, t.value]));
       renderSVGLineChart("detailPressTrendsChart", "detailPressTrendsLegend", dates, [
         { label: "Presse RSS (mentions 7j)", color: "#60a5fa", values: dates.map(d => pMap[d] ?? null) },
         { label: "Google Trends FR (0-100)", color: "#fbbf24", values: dates.map(d => tMap[d] ?? null) },
@@ -666,14 +712,15 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       renderBars(cands, "candPressBars", "press_mentions_7d", r => `${fmtInt(r.press_mentions_7d)} (${fmtNum(r.press_share_7d_pct)}%)`);
       renderBars(partis, "partiPressBars", "press_mentions_7d", r => `${fmtInt(r.press_mentions_7d)} (${fmtNum(r.press_share_7d_pct)}%)`);
       renderRankBoth();
-      renderScatter(cands, "candScatter");
-      renderScatter(partis, "partiScatter");
+      renderScatterBoth();
       renderBase100Both();
       renderTables();
       if (selectedId) renderDetail(selectedId);
     }
 
     document.getElementById("rankMetricSelect").addEventListener("change", renderRankBoth);
+    document.getElementById("scatterXSelect").addEventListener("change", renderScatterBoth);
+    document.getElementById("scatterYSelect").addEventListener("change", renderScatterBoth);
     document.getElementById("base100MetricSelect").addEventListener("change", renderBase100Both);
     document.getElementById("searchInput").addEventListener("input", e => { searchTerm = e.target.value.trim().toLowerCase(); renderAll(); });
     document.querySelectorAll("table[data-cat] th[data-sort]").forEach(th => th.addEventListener("click", e => {
