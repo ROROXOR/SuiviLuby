@@ -17,6 +17,7 @@ from suivipoliti.src.db import (
     Entity,
     attention_snapshot_exists,
     get_active_entities,
+    get_existing_metric_dates,
     insert_attention_snapshots_bulk,
 )
 
@@ -29,15 +30,27 @@ WIKIMEDIA_BASE_URL = (
 )
 
 
-def _fetch_pageviews_7d(
+def _parse_wikimedia_day(raw_ts: object) -> str | None:
+    """Convertit un timestamp Wikimedia 'YYYYMMDD00' en 'YYYY-MM-DD'."""
+    if not raw_ts:
+        return None
+    s = str(raw_ts).strip()
+    if len(s) >= 8 and s[:8].isdigit():
+        return f"{s[0:4]}-{s[4:6]}-{s[6:8]}"
+    return None
+
+
+def _fetch_pageviews(
     session: requests.Session,
     article_title: str,
     *,
     end_date: date,
     lookback_days: int = 7,
-) -> tuple[int, int]:
-    """Retourne (views_7d, peak_day_views_7d) sur les N derniers jours complets."""
-    start_dt = end_date - timedelta(days=lookback_days - 1)
+    history_days: int = 14,
+) -> tuple[int, int, list[tuple[str, int]]]:
+    """Retourne (views_7d, peak_day_views_7d, [(day_iso, daily_views), ...])."""
+    fetch_days = max(lookback_days, history_days)
+    start_dt = end_date - timedelta(days=fetch_days - 1)
     encoded = urllib.parse.quote(article_title.replace(" ", "_"), safe="")
     url = WIKIMEDIA_BASE_URL.format(
         article=encoded,
@@ -47,14 +60,24 @@ def _fetch_pageviews_7d(
     resp = session.get(url, headers={"User-Agent": WIKIMEDIA_USER_AGENT}, timeout=15)
     if resp.status_code == 404:
         logger.warning("[Wikipedia] Article introuvable (404) : %s", article_title)
-        return 0, 0
+        return 0, 0, []
     resp.raise_for_status()
     payload = resp.json()
     items = payload.get("items") or []
-    daily_views = [int(entry.get("views") or 0) for entry in items]
-    if not daily_views:
-        return 0, 0
-    return sum(daily_views), max(daily_views)
+    if not items:
+        return 0, 0, []
+
+    daily_series: list[tuple[str, int]] = []
+    all_views: list[int] = []
+    for entry in items:
+        views = int(entry.get("views") or 0)
+        all_views.append(views)
+        day_iso = _parse_wikimedia_day(entry.get("timestamp"))
+        if day_iso:
+            daily_series.append((day_iso, views))
+
+    recent_views = all_views[-lookback_days:]
+    return sum(recent_views), max(recent_views), daily_series
 
 
 def collect_wikipedia(
@@ -67,8 +90,9 @@ def collect_wikipedia(
     session: requests.Session | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
     lookback_days: int = 7,
+    history_days: int = 14,
 ) -> CollectionResult:
-    """Collecte views_7d et peak_day_views_7d sur fr.wikipedia.org."""
+    """Collecte views_7d, peak_day_views_7d et l'historique journalier daily_views sur fr.wikipedia.org."""
     result = CollectionResult(source="wikipedia")
     active_entities = list(entities) if entities is not None else get_active_entities(db_path)
     ts = collected_at or today_iso()
@@ -87,6 +111,7 @@ def collect_wikipedia(
             collected_at=ts,
             entity_id=entity.entity_id,
             platform="wikipedia",
+            metric_name="views_7d",
             db_path=db_path,
         ):
             logger.info("[Wikipedia] %s déjà collecté le %s — ignoré.", entity.entity_id, ts)
@@ -95,25 +120,39 @@ def collect_wikipedia(
 
         result.processed += 1
         try:
-            views_7d, peak_day = _fetch_pageviews_7d(
+            views_7d, peak_day, daily_series = _fetch_pageviews(
                 http,
                 entity.wikipedia_title,
                 end_date=end_date,
                 lookback_days=lookback_days,
+                history_days=history_days,
             )
-            rows = [
+            rows: list[tuple[str, str, str, str, float | None]] = [
                 (ts, entity.entity_id, "wikipedia", "views_7d", float(views_7d)),
                 (ts, entity.entity_id, "wikipedia", "peak_day_views_7d", float(peak_day)),
             ]
+
+            if daily_series:
+                existing_days = get_existing_metric_dates(
+                    entity_id=entity.entity_id,
+                    platform="wikipedia",
+                    metric_name="daily_views",
+                    db_path=db_path,
+                )
+                for day_iso, day_views in daily_series:
+                    if day_iso not in existing_days:
+                        rows.append((day_iso, entity.entity_id, "wikipedia", "daily_views", float(day_views)))
+
             if not dry_run:
                 result.rows_inserted += insert_attention_snapshots_bulk(rows, db_path=db_path)
 
             result.succeeded += 1
             logger.info(
-                "[Wikipedia] %s -> views_7d=%d, peak_day=%d%s",
+                "[Wikipedia] %s -> views_7d=%d, peak_day=%d, +%d jours%s",
                 entity.entity_id,
                 views_7d,
                 peak_day,
+                max(0, len(rows) - 2),
                 " (dry-run)" if dry_run else "",
             )
         except Exception as exc:  # noqa: BLE001

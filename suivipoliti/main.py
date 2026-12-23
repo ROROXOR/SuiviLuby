@@ -136,6 +136,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--force", action="store_true", help="Force la re-collecte aujourd'hui.")
     parser.add_argument("--dry-run", action="store_true", help="Exécute sans écrire en base.")
     parser.add_argument("--skip-analyze", action="store_true", help="N'exécute pas l'analyse ni le digest.")
+    parser.add_argument("--skip-notify", action="store_true", help="Génère CSV + HTML sans envoyer de digest Telegram.")
     parser.add_argument("--seed-demo", action="store_true", help="Génère une base de démonstration + HTML démo.")
     return parser.parse_args(argv)
 
@@ -246,11 +247,12 @@ def main(argv: list[str] | None = None) -> int:
                 press_articles_export_path=PRESS_ARTICLES_EXPORT_PATH,
                 html_export_path=HTML_REPORT_PATH,
             )
-            write_digest_and_notify(
-                weekly_df=analysis.weekly_df,
-                results=results,
-                report_path=WEEKLY_REPORT_PATH,
-            )
+            if not args.skip_notify:
+                write_digest_and_notify(
+                    weekly_df=analysis.weekly_df,
+                    results=results,
+                    report_path=WEEKLY_REPORT_PATH,
+                )
         except Exception as exc:  # noqa: BLE001
             logger.exception("Échec du module analyzer/notifier : %s", exc)
             return 1

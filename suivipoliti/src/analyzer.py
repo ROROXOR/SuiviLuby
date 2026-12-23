@@ -38,7 +38,7 @@ class PolitiAnalysisOutput:
 
 def _load_tables(
     db_path: Path | str,
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     with get_connection(db_path) as conn:
         entities_df = pd.read_sql_query(
             "SELECT * FROM entities WHERE active = 1 ORDER BY category, entity_id",
@@ -85,11 +85,26 @@ def _load_tables(
             conn,
             params=(since_iso,),
         )
+        since_daily_iso = (date.fromisoformat(ref_date) - timedelta(days=29)).isoformat()
+        press_daily_df = pd.read_sql_query(
+            """
+            SELECT m.entity_id, a.published_at AS day, COUNT(DISTINCT m.url_hash) AS mentions_day
+            FROM press_mentions m
+            INNER JOIN press_articles a ON a.url_hash = m.url_hash
+            WHERE a.published_at >= ?
+            GROUP BY m.entity_id, a.published_at
+            ORDER BY a.published_at, m.entity_id
+            """,
+            conn,
+            params=(since_daily_iso,),
+        )
 
     if not attention_df.empty:
         attention_df["collected_dt"] = pd.to_datetime(attention_df["collected_at"])
+    if not press_daily_df.empty:
+        press_daily_df["collected_dt"] = pd.to_datetime(press_daily_df["day"])
 
-    return entities_df, attention_df, press_breakdown_df, press_articles_df
+    return entities_df, attention_df, press_breakdown_df, press_articles_df, press_daily_df
 
 
 def _metric_series(
@@ -266,11 +281,49 @@ def build_weekly_entity_report(
     return df
 
 
+def _aggregate_base100_frame(
+    sub: pd.DataFrame,
+    *,
+    value_col: str,
+    out_col: str,
+    use_weekly: bool,
+) -> pd.DataFrame | None:
+    if sub.empty:
+        return None
+    work = sub.copy()
+    if use_weekly:
+        work["week"] = work["collected_dt"].dt.to_period("W-SUN").apply(lambda p: p.end_time.date().isoformat())
+    else:
+        work["week"] = work["collected_dt"].dt.strftime("%Y-%m-%d")
+
+    ent_wk = (
+        work.groupby(["category", "political_family", "entity_id", "week"], as_index=False)[value_col]
+        .mean()
+        .sort_values(["entity_id", "week"])
+    )
+    norm_parts: list[pd.DataFrame] = []
+    for _, grp in ent_wk.groupby("entity_id"):
+        pos = grp[grp[value_col] > 0]
+        if pos.empty:
+            continue
+        base = float(pos[value_col].iloc[0])
+        g = grp.copy()
+        g[out_col] = (g[value_col] / base) * 100.0
+        norm_parts.append(g)
+    if not norm_parts:
+        return None
+    norm_df = pd.concat(norm_parts, ignore_index=True)
+    agg = norm_df.groupby(["week", "category", "political_family"], as_index=False)[out_col].mean()
+    agg[out_col] = agg[out_col].round(2)
+    return agg
+
+
 def build_entities_base100_series(
     entities_df: pd.DataFrame,
     attention_df: pd.DataFrame,
+    press_daily_df: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Construit l'évolution hebdomadaire en base 100 par famille politique."""
+    """Construit l'évolution Base 100 par famille politique (journalier au démarrage, puis hebdo)."""
     cols = [
         "week",
         "category",
@@ -280,46 +333,80 @@ def build_entities_base100_series(
         "trends_base100",
         "youtube_base100",
     ]
-    if entities_df.empty or attention_df.empty:
+    if entities_df.empty and (press_daily_df is None or press_daily_df.empty):
         return pd.DataFrame(columns=cols)
 
     meta = entities_df[["entity_id", "category", "political_family"]].copy()
     meta["political_family"] = meta["political_family"].fillna("autre")
-    a_meta = attention_df.merge(meta, on="entity_id", how="inner")
+    a_meta = attention_df.merge(meta, on="entity_id", how="inner") if not attention_df.empty else pd.DataFrame()
 
-    specs = [
-        ("press_rss", "mentions_7d", "press_base100"),
-        ("wikipedia", "views_7d", "wiki_base100"),
-        ("google_trends", "score_normalized_fr", "trends_base100"),
-        ("youtube", "views_7d", "youtube_base100"),
-    ]
+    # On passe en agrégation hebdomadaire uniquement dès qu'au moins 3 semaines distinctes existent
+    weekly_snapshots = (
+        a_meta[a_meta["metric_name"].isin(["views_7d", "mentions_7d", "score_normalized_fr"])]
+        if not a_meta.empty
+        else pd.DataFrame()
+    )
+    distinct_weeks = (
+        weekly_snapshots["collected_dt"].dt.to_period("W-SUN").nunique()
+        if not weekly_snapshots.empty
+        else 0
+    )
+    use_weekly = distinct_weeks >= 3
 
     frames: list[pd.DataFrame] = []
-    for platform, metric, out_col in specs:
-        sub = a_meta[(a_meta["platform"] == platform) & (a_meta["metric_name"] == metric)].copy()
-        if sub.empty:
-            continue
-        sub["week"] = sub["collected_dt"].dt.to_period("W-SUN").apply(lambda p: p.end_time.date().isoformat())
-        ent_wk = (
-            sub.groupby(["category", "political_family", "entity_id", "week"], as_index=False)["metric_value"]
-            .mean()
-            .sort_values(["entity_id", "week"])
+
+    # 1. Presse FR : quotidien via press_articles dès le jour 1 si < 3 semaines de snapshots
+    press_added = False
+    if not use_weekly and press_daily_df is not None and not press_daily_df.empty:
+        p_meta = press_daily_df.merge(meta, on="entity_id", how="inner")
+        if p_meta["day"].nunique() >= 2:
+            agg = _aggregate_base100_frame(
+                p_meta, value_col="mentions_day", out_col="press_base100", use_weekly=False
+            )
+            if agg is not None:
+                frames.append(agg)
+                press_added = True
+
+    if not press_added and not a_meta.empty:
+        sub = a_meta[(a_meta["platform"] == "press_rss") & (a_meta["metric_name"] == "mentions_7d")]
+        agg = _aggregate_base100_frame(
+            sub, value_col="metric_value", out_col="press_base100", use_weekly=use_weekly
         )
-        norm_parts: list[pd.DataFrame] = []
-        for _, grp in ent_wk.groupby("entity_id"):
-            pos = grp[grp["metric_value"] > 0]
-            if pos.empty:
-                continue
-            base = float(pos["metric_value"].iloc[0])
-            g = grp.copy()
-            g[out_col] = (g["metric_value"] / base) * 100.0
-            norm_parts.append(g)
-        if not norm_parts:
-            continue
-        norm_df = pd.concat(norm_parts, ignore_index=True)
-        agg = norm_df.groupby(["week", "category", "political_family"], as_index=False)[out_col].mean()
-        agg[out_col] = agg[out_col].round(2)
-        frames.append(agg)
+        if agg is not None:
+            frames.append(agg)
+
+    # 2. Wikipédia FR : vues journalières Wikimedia (14j) dès le jour 1 si < 3 semaines
+    wiki_added = False
+    if not use_weekly and not a_meta.empty:
+        w_daily = a_meta[(a_meta["platform"] == "wikipedia") & (a_meta["metric_name"] == "daily_views")]
+        if not w_daily.empty and w_daily["collected_at"].nunique() >= 2:
+            agg = _aggregate_base100_frame(
+                w_daily, value_col="metric_value", out_col="wiki_base100", use_weekly=False
+            )
+            if agg is not None:
+                frames.append(agg)
+                wiki_added = True
+
+    if not wiki_added and not a_meta.empty:
+        sub = a_meta[(a_meta["platform"] == "wikipedia") & (a_meta["metric_name"] == "views_7d")]
+        agg = _aggregate_base100_frame(
+            sub, value_col="metric_value", out_col="wiki_base100", use_weekly=use_weekly
+        )
+        if agg is not None:
+            frames.append(agg)
+
+    # 3. Google Trends & YouTube
+    if not a_meta.empty:
+        for platform, metric, out_col in [
+            ("google_trends", "score_normalized_fr", "trends_base100"),
+            ("youtube", "views_7d", "youtube_base100"),
+        ]:
+            sub = a_meta[(a_meta["platform"] == platform) & (a_meta["metric_name"] == metric)]
+            agg = _aggregate_base100_frame(
+                sub, value_col="metric_value", out_col=out_col, use_weekly=use_weekly
+            )
+            if agg is not None:
+                frames.append(agg)
 
     if not frames:
         return pd.DataFrame(columns=cols)
@@ -345,9 +432,9 @@ def run_analysis(
     """Calcule les indicateurs politiques et génère les exports CSV + HTML statique."""
     from suivipoliti.src.html_report import generate_html_dashboard
 
-    entities_df, attention_df, press_breakdown_df, press_articles_df = _load_tables(db_path)
+    entities_df, attention_df, press_breakdown_df, press_articles_df, press_daily_df = _load_tables(db_path)
     weekly_df = build_weekly_entity_report(entities_df, attention_df)
-    base100_df = build_entities_base100_series(entities_df, attention_df)
+    base100_df = build_entities_base100_series(entities_df, attention_df, press_daily_df=press_daily_df)
 
     w_path = Path(weekly_export_path)
     b_path = Path(base100_export_path)
@@ -368,6 +455,7 @@ def run_analysis(
             base100_df=base100_df,
             press_breakdown_df=press_breakdown_df,
             press_articles_df=press_articles_df,
+            press_daily_df=press_daily_df,
             attention_df=attention_df,
             output_path=html_export_path,
         )

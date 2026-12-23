@@ -33,27 +33,39 @@ def _clean_records(df: pd.DataFrame) -> list[dict[str, Any]]:
     return cleaned
 
 
-def _build_histories(attention_df: pd.DataFrame) -> dict[str, dict[str, list[dict[str, Any]]]]:
+def _build_histories(
+    attention_df: pd.DataFrame,
+    press_daily_df: pd.DataFrame | None = None,
+) -> dict[str, dict[str, list[dict[str, Any]]]]:
     histories: dict[str, dict[str, list[dict[str, Any]]]] = {}
-    if attention_df.empty:
-        return histories
+    if not attention_df.empty:
+        specs = [
+            ("press_rss", "mentions_7d", "press"),
+            ("wikipedia", "views_7d", "wiki"),
+            ("wikipedia", "daily_views", "wiki_daily"),
+            ("google_trends", "score_normalized_fr", "trends"),
+            ("youtube", "views_7d", "youtube"),
+        ]
+        for platform, metric, key in specs:
+            sub = attention_df[(attention_df["platform"] == platform) & (attention_df["metric_name"] == metric)]
+            if sub.empty:
+                continue
+            for eid, grp in sub.sort_values("collected_at").groupby("entity_id"):
+                histories.setdefault(str(eid), {})[key] = [
+                    {"date": str(r["collected_at"]), "value": round(float(r["metric_value"]), 2)}
+                    for _, r in grp.iterrows()
+                    if pd.notna(r["metric_value"])
+                ]
 
-    specs = [
-        ("press_rss", "mentions_7d", "press"),
-        ("wikipedia", "views_7d", "wiki"),
-        ("google_trends", "score_normalized_fr", "trends"),
-        ("youtube", "views_7d", "youtube"),
-    ]
-    for platform, metric, key in specs:
-        sub = attention_df[(attention_df["platform"] == platform) & (attention_df["metric_name"] == metric)]
-        if sub.empty:
-            continue
-        for eid, grp in sub.sort_values("collected_at").groupby("entity_id"):
-            histories.setdefault(str(eid), {})[key] = [
-                {"date": str(r["collected_at"]), "value": round(float(r["metric_value"]), 2)}
-                for _, r in grp.iterrows()
-                if pd.notna(r["metric_value"])
+    if press_daily_df is not None and not press_daily_df.empty:
+        all_days = sorted(str(d) for d in press_daily_df["day"].dropna().unique())
+        recent_days = all_days[-14:]
+        for eid, grp in press_daily_df.groupby("entity_id"):
+            counts = {str(r["day"]): int(r["mentions_day"]) for _, r in grp.iterrows()}
+            histories.setdefault(str(eid), {})["press_daily"] = [
+                {"date": d, "value": counts.get(d, 0)} for d in recent_days
             ]
+
     return histories
 
 
@@ -64,6 +76,7 @@ def generate_html_dashboard(
     press_breakdown_df: pd.DataFrame,
     attention_df: pd.DataFrame,
     press_articles_df: pd.DataFrame | None = None,
+    press_daily_df: pd.DataFrame | None = None,
     output_path: Path | str = HTML_REPORT_PATH,
     title: str = "SuiviPoliti — Observatoire Politique FR",
 ) -> Path:
@@ -95,7 +108,7 @@ def generate_html_dashboard(
         "base100": _clean_records(base100_df),
         "press_breakdown": breakdown_by_entity,
         "press_articles": articles_by_entity,
-        "histories": _build_histories(attention_df),
+        "histories": _build_histories(attention_df, press_daily_df=press_daily_df),
     }
 
     safe_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
@@ -318,14 +331,14 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
     </section>
 
-    <!-- 4. Évolution Base 100 multi-semaines -->
+    <!-- 4. Évolution Base 100 (journalier dès le démarrage, puis hebdo) -->
     <section class="section-row">
       <div class="card">
         <div class="card-head">
-          <h2>Évolution Candidats (Base 100 par famille)<span class="info tip-right" tabindex="0" data-tip="Chaque candidat démarre à 100 sur sa première semaine non nulle, puis moyenne par famille politique. S'enrichit automatiquement au fil des semaines.">i</span></h2>
+          <h2>Évolution Candidats (Base 100 par famille)<span class="info tip-right" tabindex="0" data-tip="Chaque candidat démarre à 100 sur sa première date non nulle, puis moyenne par famille. Journalier dès le démarrage sur Wikipédia FR (14j) et Presse FR, puis agrégation hebdo au-delà de 3 semaines.">i</span></h2>
           <select id="base100MetricSelect">
-            <option value="press_base100">Presse FR — Mentions 7j</option>
-            <option value="wiki_base100">Wikipédia FR — Vues 7j</option>
+            <option value="wiki_base100" selected>Wikipédia FR — Vues</option>
+            <option value="press_base100">Presse FR — Mentions</option>
             <option value="trends_base100">Google Trends FR</option>
             <option value="youtube_base100">YouTube FR — Vues 7j</option>
           </select>
@@ -336,7 +349,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       <div class="card">
         <div class="card-head">
           <h2>Évolution Partis (Base 100 par famille)<span class="info tip-left" tabindex="0" data-tip="Évolution Base 100 par famille politique pour les partis (synchronisée avec le sélecteur de gauche).">i</span></h2>
-          <span style="font-size:0.78rem;color:var(--muted);" id="partiBase100MetricLabel">Presse FR — Mentions 7j</span>
+          <span style="font-size:0.78rem;color:var(--muted);" id="partiBase100MetricLabel">Wikipédia FR — Vues</span>
         </div>
         <div class="chart-box" id="partiBase100Chart"></div>
         <div class="legend" id="partiBase100Legend"></div>
@@ -398,11 +411,11 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
       <div class="section-row" style="margin-bottom:0;">
         <div>
-          <div style="font-size:0.85rem;color:var(--muted);margin-bottom:6px;">Wikipédia FR (vues 7j)</div>
+          <div id="detailWikiSubtitle" style="font-size:0.85rem;color:var(--muted);margin-bottom:6px;">Wikipédia FR (vues par jour)</div>
           <div class="chart-box" id="detailWikiChart"></div>
         </div>
         <div>
-          <div style="font-size:0.85rem;color:var(--muted);margin-bottom:6px;">Presse FR (mentions 7j) & Google Trends FR</div>
+          <div id="detailPressSubtitle" style="font-size:0.85rem;color:var(--muted);margin-bottom:6px;">Presse FR (articles par jour)</div>
           <div class="chart-box" id="detailPressTrendsChart"></div>
           <div class="legend" id="detailPressTrendsLegend"></div>
         </div>
@@ -580,7 +593,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       const legend = legendId ? document.getElementById(legendId) : null;
       const valid = seriesList.filter(s => s.values.some(v => v !== null && v !== undefined));
       if (labels.length < 2 || !valid.length) {
-        container.innerHTML = '<div class="empty">Courbe disponible dès 2 semaines d’historique.</div>';
+        container.innerHTML = '<div class="empty">Courbe disponible dès 2 dates d’historique pour ce signal.</div>';
         if (legend) legend.innerHTML = "";
         return;
       }
@@ -631,13 +644,13 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
         ["candidat", "candBase100Chart", "candBase100Legend"],
         ["parti", "partiBase100Chart", "partiBase100Legend"],
       ].forEach(([cat, chartId, legendId]) => {
-        const rows = DATA.base100.filter(r => r.category === cat);
+        const rows = DATA.base100.filter(r => r.category === cat && r[metric] !== null && r[metric] !== undefined);
         const weeks = [...new Set(rows.map(r => r.week))].sort();
         const families = [...new Set(rows.map(r => r.political_family))].sort();
         const series = families.map(fam => {
           const byWeek = {};
           weeks.forEach(w => {
-            const vals = rows.filter(r => r.political_family === fam && r.week === w && r[metric] !== null).map(r => r[metric]);
+            const vals = rows.filter(r => r.political_family === fam && r.week === w).map(r => r[metric]);
             byWeek[w] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
           });
           return { label: FAMILY_LABELS[fam] || fam, color: FAMILY_COLORS[fam] || "#94a3b8", values: weeks.map(w => byWeek[w]) };
@@ -694,18 +707,44 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById("detailEntitySelect").value = eid;
       document.getElementById("detailTitle").textContent = `Détail — [${CAT_LABELS[ent.category] || ent.category}] ${ent.name}`;
       const h = DATA.histories[eid] || {};
-      const wiki = h.wiki || [];
-      renderSVGLineChart("detailWikiChart", null, wiki.map(p => p.date), [{ label: "Wikipédia 7j", color: "#34d399", values: wiki.map(p => p.value) }]);
 
+      const wikiDaily = h.wiki_daily || [];
+      const wikiWeekly = h.wiki || [];
+      if (wikiDaily.length >= 2) {
+        document.getElementById("detailWikiSubtitle").textContent = "Wikipédia FR — vues par jour";
+        renderSVGLineChart("detailWikiChart", null, wikiDaily.map(p => p.date), [{ label: "Wikipédia / jour", color: "#34d399", values: wikiDaily.map(p => p.value) }]);
+      } else {
+        document.getElementById("detailWikiSubtitle").textContent = "Wikipédia FR (vues 7j)";
+        renderSVGLineChart("detailWikiChart", null, wikiWeekly.map(p => p.date), [{ label: "Wikipédia 7j", color: "#34d399", values: wikiWeekly.map(p => p.value) }]);
+      }
+
+      const pressDaily = h.press_daily || [];
       const press = h.press || [];
       const trends = h.trends || [];
-      const dates = [...new Set([...press.map(p => p.date), ...trends.map(t => t.date)])].sort();
-      const pMap = Object.fromEntries(press.map(p => [p.date, p.value]));
-      const tMap = Object.fromEntries(trends.map(t => [t.date, t.value]));
-      renderSVGLineChart("detailPressTrendsChart", "detailPressTrendsLegend", dates, [
-        { label: "Presse RSS (mentions 7j)", color: "#60a5fa", values: dates.map(d => pMap[d] ?? null) },
-        { label: "Google Trends FR (0-100)", color: "#fbbf24", values: dates.map(d => tMap[d] ?? null) },
-      ]);
+      if (trends.length >= 2) {
+        document.getElementById("detailPressSubtitle").textContent = "Presse FR (mentions 7j) & Google Trends FR";
+        const dates = [...new Set([...press.map(p => p.date), ...trends.map(t => t.date)])].sort();
+        const pMap = Object.fromEntries(press.map(p => [p.date, p.value]));
+        const tMap = Object.fromEntries(trends.map(t => [t.date, t.value]));
+        renderSVGLineChart("detailPressTrendsChart", "detailPressTrendsLegend", dates, [
+          { label: "Presse RSS (mentions 7j)", color: "#60a5fa", values: dates.map(d => pMap[d] ?? null) },
+          { label: "Google Trends FR (0-100)", color: "#fbbf24", values: dates.map(d => tMap[d] ?? null) },
+        ]);
+      } else if (pressDaily.length >= 2) {
+        document.getElementById("detailPressSubtitle").textContent = "Presse FR — articles par jour";
+        renderSVGLineChart("detailPressTrendsChart", "detailPressTrendsLegend", pressDaily.map(p => p.date), [
+          { label: "Presse RSS (articles / jour)", color: "#60a5fa", values: pressDaily.map(p => p.value) },
+        ]);
+      } else {
+        document.getElementById("detailPressSubtitle").textContent = "Presse FR (mentions 7j) & Google Trends FR";
+        const dates = [...new Set([...press.map(p => p.date), ...trends.map(t => t.date)])].sort();
+        const pMap = Object.fromEntries(press.map(p => [p.date, p.value]));
+        const tMap = Object.fromEntries(trends.map(t => [t.date, t.value]));
+        renderSVGLineChart("detailPressTrendsChart", "detailPressTrendsLegend", dates, [
+          { label: "Presse RSS (mentions 7j)", color: "#60a5fa", values: dates.map(d => pMap[d] ?? null) },
+          { label: "Google Trends FR (0-100)", color: "#fbbf24", values: dates.map(d => tMap[d] ?? null) },
+        ]);
+      }
 
       const sources = DATA.press_breakdown[eid] || [];
       const srcEl = document.getElementById("detailPressSources");

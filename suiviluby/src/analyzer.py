@@ -312,7 +312,11 @@ def _normalize_group_base100(df: pd.DataFrame, value_col: str) -> pd.DataFrame:
         return pd.DataFrame(columns=["week", "category", "base100"])
 
     work = df.copy()
-    work["week"] = work["collected_dt"].dt.to_period("W-SUN").apply(lambda p: p.end_time.date().isoformat())
+    distinct_weeks = work["collected_dt"].dt.to_period("W-SUN").nunique()
+    if distinct_weeks >= 3:
+        work["week"] = work["collected_dt"].dt.to_period("W-SUN").apply(lambda p: p.end_time.date().isoformat())
+    else:
+        work["week"] = work["collected_dt"].dt.strftime("%Y-%m-%d")
 
     item_weekly = (
         work.groupby(["category", "item_id", "week"], as_index=False)[value_col]

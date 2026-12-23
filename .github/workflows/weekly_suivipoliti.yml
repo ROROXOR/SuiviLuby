@@ -2,8 +2,8 @@ name: Collecte hebdomadaire SuiviPoliti
 
 on:
   schedule:
-    # Chaque dimanche à 21h15 UTC (décalé de 15 min après SuiviLuby)
-    - cron: "15 21 * * 0"
+    # Chaque dimanche à 21h37 UTC (hors pic :15, décalé de 20 min après SuiviLuby)
+    - cron: "37 21 * * 0"
   workflow_dispatch:
     inputs:
       sources:

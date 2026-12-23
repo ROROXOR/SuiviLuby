@@ -271,15 +271,43 @@ def attention_snapshot_exists(
     collected_at: str,
     entity_id: str,
     platform: str,
+    metric_name: str | None = None,
     db_path: Path | str = DB_PATH,
 ) -> bool:
+    if metric_name is not None:
+        sql = """
+        SELECT 1 FROM attention_snapshots
+        WHERE collected_at = ? AND entity_id = ? AND platform = ? AND metric_name = ?
+        LIMIT 1
+        """
+        params = (collected_at, entity_id, platform, metric_name)
+    else:
+        sql = """
+        SELECT 1 FROM attention_snapshots
+        WHERE collected_at = ? AND entity_id = ? AND platform = ?
+        LIMIT 1
+        """
+        params = (collected_at, entity_id, platform)
+    with get_connection(db_path) as conn:
+        return conn.execute(sql, params).fetchone() is not None
+
+
+def get_existing_metric_dates(
+    *,
+    entity_id: str,
+    platform: str,
+    metric_name: str,
+    db_path: Path | str = DB_PATH,
+) -> set[str]:
+    """Retourne l'ensemble des dates déjà enregistrées pour une métrique donnée."""
     sql = """
-    SELECT 1 FROM attention_snapshots
-    WHERE collected_at = ? AND entity_id = ? AND platform = ?
-    LIMIT 1
+    SELECT DISTINCT collected_at
+    FROM attention_snapshots
+    WHERE entity_id = ? AND platform = ? AND metric_name = ?
     """
     with get_connection(db_path) as conn:
-        return conn.execute(sql, (collected_at, entity_id, platform)).fetchone() is not None
+        rows = conn.execute(sql, (entity_id, platform, metric_name)).fetchall()
+    return {str(r["collected_at"]) for r in rows}
 
 
 def insert_attention_snapshots_bulk(

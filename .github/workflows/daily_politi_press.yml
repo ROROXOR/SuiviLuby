@@ -1,9 +1,11 @@
-name: Collecte quotidienne Presse FR (SuiviPoliti)
+name: Collecte quotidienne Presse FR & Wikipédia (SuiviPoliti)
 
 on:
   schedule:
-    # Chaque matin à 06h30 UTC pour capturer les flux RSS avant purge
-    - cron: "30 6 * * *"
+    # Créneaux décalés (hors minutes rondes :00/:30 saturées sur GitHub Actions)
+    # 06h23 UTC (07h23 Paris hiver) + rattrapage/soir 18h47 UTC (19h47 Paris hiver)
+    - cron: "23 6 * * *"
+    - cron: "47 18 * * *"
   workflow_dispatch:
 
 permissions:
@@ -31,17 +33,17 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run daily French press RSS collection
-        run: python -m suivipoliti.main --sources press_rss --skip-analyze
+      - name: Run daily French press RSS & Wikipedia collection + HTML rebuild
+        run: python -m suivipoliti.main --sources press_rss wikipedia --skip-notify
 
-      - name: Commit updated politi SQLite DB
+      - name: Commit updated politi SQLite DB, CSVs & HTML dashboard
         run: |
           git config user.name "SuiviPoliti Bot"
           git config user.email "actions@users.noreply.github.com"
-          git add -f suivipoliti/data/politi_tracker.db 2>/dev/null || true
+          git add -f suivipoliti/data/politi_tracker.db suivipoliti/data/dashboard_weekly.csv suivipoliti/data/dashboard_entities_base100.csv suivipoliti/data/dashboard_press_breakdown.csv suivipoliti/data/dashboard_press_articles.csv docs/suivipoliti/index.html 2>/dev/null || true
           if git diff --cached --quiet; then
-            echo "Aucun nouvel article presse à committer."
+            echo "Aucun changement à committer."
           else
-            git commit -m "chore(suivipoliti): collecte presse RSS $(date -u +%Y-%m-%d)"
+            git commit -m "chore(suivipoliti): collecte quotidienne $(date -u +%Y-%m-%d)"
             git push
           fi

@@ -340,3 +340,48 @@ def test_politi_demo_analyzer_html_and_notifier(tmp_path: Path, monkeypatch) -> 
 
     rc = cli_main(["--sources", "none", "--skip-analyze", "--db", str(db_path)])
     assert rc == 0
+
+
+def test_daily_wikipedia_and_press_curves_on_day1(tmp_path: Path) -> None:
+    db_path = tmp_path / "daily_day1.db"
+    init_db(db_path)
+    sync_entities_from_csv(ENTITIES_CSV_PATH, db_path)
+    entities = get_active_entities(db_path, categories=["candidat"])[:2]
+
+    def wiki_daily_responder(_url, **_kwargs):
+        return _FakeResponse(
+            payload={
+                "items": [
+                    {"timestamp": "2026121800", "views": 1000},
+                    {"timestamp": "2026121900", "views": 1500},
+                    {"timestamp": "2026122000", "views": 2000},
+                    {"timestamp": "2026122100", "views": 2500},
+                ]
+            }
+        )
+
+    res = collect_wikipedia(
+        db_path=db_path,
+        entities=entities,
+        collected_at="2026-12-22",
+        session=_FakeSession(wiki_daily_responder),
+        sleep_fn=lambda _: None,
+    )
+    assert res.succeeded == 2
+    # 2 entités × (views_7d + peak_day + 4 daily_views) = 12 lignes
+    assert res.rows_inserted == 12
+
+    html_file = tmp_path / "index.html"
+    out = run_analysis(
+        db_path=db_path,
+        weekly_export_path=tmp_path / "weekly.csv",
+        base100_export_path=tmp_path / "base100.csv",
+        press_breakdown_export_path=tmp_path / "breakdown.csv",
+        press_articles_export_path=tmp_path / "articles.csv",
+        html_export_path=html_file,
+    )
+    # 4 jours distincts immédiatement présents dans base100 dès le jour 1
+    assert out.entities_base100_df["week"].nunique() == 4
+    assert out.entities_base100_df["wiki_base100"].notna().all()
+    assert "wiki_daily" in html_file.read_text(encoding="utf-8")
+
