@@ -139,9 +139,11 @@ week,category,political_family,press_base100,wiki_base100,trends_base100,youtube
 2026-12-22,parti,droite_nationale,2700.0,89.98,100.0,100.0
 2026-12-22,parti,gauche,1587.5,125.22,100.0,100.0
 2026-12-22,parti,souverainiste,,66.44,,100.0
-2026-12-23,candidat,centre,75.0,,,
-2026-12-23,candidat,droite,600.0,,,
-2026-12-23,candidat,droite_nationale,66.67,,,
-2026-12-23,candidat,gauche,125.0,,,
-2026-12-23,parti,centre,100.0,,,
-2026-12-23,parti,droite_nationale,100.0,,,
+2026-12-23,candidat,centre,300.0,,,
+2026-12-23,candidat,droite,650.0,,,
+2026-12-23,candidat,droite_nationale,225.0,,,
+2026-12-23,candidat,gauche,750.0,,,
+2026-12-23,parti,centre,150.0,,,
+2026-12-23,parti,droite,600.0,,,
+2026-12-23,parti,droite_nationale,550.0,,,
+2026-12-23,parti,gauche,200.0,,,

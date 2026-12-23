@@ -1,58 +1,60 @@
 entity_id,source_id,source_name,mentions_7d
 cand_attal,liberation,Libération,4
+cand_attal,bfmtv,BFMTV,3
 cand_attal,20minutes,20 Minutes,1
-cand_attal,bfmtv,BFMTV,1
 cand_attal,france24,France 24,1
+cand_attal,franceinfo,Franceinfo,1
 cand_attal,leparisien,Le Parisien,1
 cand_bardella,liberation,Libération,3
+cand_bardella,20minutes,20 Minutes,1
 cand_bardella,humanite,L'Humanité,1
 cand_bardella,leparisien,Le Parisien,1
 cand_glucksmann,bfmtv,BFMTV,12
-cand_glucksmann,liberation,Libération,11
+cand_glucksmann,liberation,Libération,12
 cand_glucksmann,leparisien,Le Parisien,9
 cand_glucksmann,20minutes,20 Minutes,6
 cand_glucksmann,franceinfo,Franceinfo,5
 cand_glucksmann,lemonde,Le Monde,4
 cand_glucksmann,france24,France 24,2
-cand_glucksmann,humanite,L'Humanité,1
+cand_glucksmann,humanite,L'Humanité,2
 cand_glucksmann,ouestfrance,Ouest-France,1
 cand_knafo,bfmtv,BFMTV,2
+cand_knafo,franceinfo,Franceinfo,2
 cand_knafo,liberation,Libération,2
 cand_knafo,20minutes,20 Minutes,1
-cand_knafo,franceinfo,Franceinfo,1
 cand_knafo,leparisien,Le Parisien,1
-cand_lepen,bfmtv,BFMTV,4
+cand_lepen,bfmtv,BFMTV,10
 cand_lepen,lemonde,Le Monde,2
 cand_lepen,leparisien,Le Parisien,2
 cand_lepen,france24,France 24,1
 cand_lepen,franceinfo,Franceinfo,1
 cand_lepen,lefigaro,Le Figaro,1
 cand_lepen,liberation,Libération,1
-cand_lisnard,leparisien,Le Parisien,19
+cand_lisnard,leparisien,Le Parisien,20
 cand_lisnard,bfmtv,BFMTV,17
-cand_lisnard,liberation,Libération,12
-cand_lisnard,franceinfo,Franceinfo,5
-cand_lisnard,20minutes,20 Minutes,4
+cand_lisnard,liberation,Libération,13
+cand_lisnard,franceinfo,Franceinfo,6
+cand_lisnard,20minutes,20 Minutes,5
 cand_lisnard,humanite,L'Humanité,3
 cand_lisnard,lefigaro,Le Figaro,3
+cand_lisnard,lemonde,Le Monde,2
 cand_lisnard,france24,France 24,1
-cand_lisnard,lemonde,Le Monde,1
-cand_melenchon,leparisien,Le Parisien,10
-cand_melenchon,bfmtv,BFMTV,7
-cand_melenchon,liberation,Libération,7
-cand_melenchon,20minutes,20 Minutes,6
-cand_melenchon,franceinfo,Franceinfo,4
+cand_melenchon,bfmtv,BFMTV,12
+cand_melenchon,leparisien,Le Parisien,11
+cand_melenchon,20minutes,20 Minutes,8
+cand_melenchon,liberation,Libération,8
+cand_melenchon,franceinfo,Franceinfo,5
+cand_melenchon,humanite,L'Humanité,4
 cand_melenchon,lemonde,Le Monde,4
-cand_melenchon,humanite,L'Humanité,2
 cand_melenchon,france24,France 24,1
 cand_melenchon,lefigaro,Le Figaro,1
-cand_philippe,bfmtv,BFMTV,4
+cand_philippe,bfmtv,BFMTV,7
 cand_philippe,leparisien,Le Parisien,3
 cand_philippe,20minutes,20 Minutes,1
 cand_philippe,franceinfo,Franceinfo,1
 cand_philippe,lemonde,Le Monde,1
 cand_philippe,liberation,Libération,1
-cand_retailleau,bfmtv,BFMTV,3
+cand_retailleau,bfmtv,BFMTV,5
 cand_retailleau,leparisien,Le Parisien,2
 cand_retailleau,liberation,Libération,1
 cand_tondelier,france24,France 24,2
@@ -62,8 +64,9 @@ cand_tondelier,humanite,L'Humanité,1
 cand_tondelier,ouestfrance,Ouest-France,1
 cand_wauquiez,lemonde,Le Monde,1
 cand_wauquiez,leparisien,Le Parisien,1
+cand_zemmour,bfmtv,BFMTV,1
 cand_zemmour,leparisien,Le Parisien,1
-parti_ecologistes,bfmtv,BFMTV,10
+parti_ecologistes,bfmtv,BFMTV,11
 parti_ecologistes,franceinfo,Franceinfo,2
 parti_ecologistes,leparisien,Le Parisien,2
 parti_ecologistes,liberation,Libération,2
@@ -72,33 +75,37 @@ parti_ecologistes,france24,France 24,1
 parti_ecologistes,humanite,L'Humanité,1
 parti_ecologistes,lemonde,Le Monde,1
 parti_ecologistes,ouestfrance,Ouest-France,1
-parti_horizons,bfmtv,BFMTV,3
+parti_horizons,bfmtv,BFMTV,4
 parti_horizons,lemonde,Le Monde,1
-parti_lfi,bfmtv,BFMTV,17
+parti_lfi,bfmtv,BFMTV,20
 parti_lfi,franceinfo,Franceinfo,7
 parti_lfi,20minutes,20 Minutes,6
 parti_lfi,france24,France 24,6
+parti_lfi,humanite,L'Humanité,6
 parti_lfi,leparisien,Le Parisien,6
 parti_lfi,liberation,Libération,6
 parti_lfi,lemonde,Le Monde,5
-parti_lfi,humanite,L'Humanité,4
 parti_lfi,ouestfrance,Ouest-France,1
-parti_lr,bfmtv,BFMTV,1
+parti_lr,bfmtv,BFMTV,4
+parti_lr,liberation,Libération,2
+parti_lr,humanite,L'Humanité,1
+parti_pcf,bfmtv,BFMTV,1
 parti_pcf,humanite,L'Humanité,1
-parti_ps,bfmtv,BFMTV,6
+parti_ps,bfmtv,BFMTV,8
 parti_ps,liberation,Libération,5
 parti_ps,franceinfo,Franceinfo,2
 parti_ps,20minutes,20 Minutes,1
 parti_ps,leparisien,Le Parisien,1
-parti_reconquete,bfmtv,BFMTV,1
+parti_reconquete,bfmtv,BFMTV,2
 parti_reconquete,liberation,Libération,1
+parti_renaissance,bfmtv,BFMTV,1
 parti_renaissance,liberation,Libération,1
-parti_rn,leparisien,Le Parisien,11
-parti_rn,bfmtv,BFMTV,9
+parti_rn,bfmtv,BFMTV,13
+parti_rn,leparisien,Le Parisien,12
 parti_rn,liberation,Libération,9
 parti_rn,france24,France 24,8
+parti_rn,franceinfo,Franceinfo,5
+parti_rn,humanite,L'Humanité,5
 parti_rn,lemonde,Le Monde,5
-parti_rn,humanite,L'Humanité,4
-parti_rn,20minutes,20 Minutes,3
-parti_rn,franceinfo,Franceinfo,3
+parti_rn,20minutes,20 Minutes,4
 parti_rn,lefigaro,Le Figaro,3
