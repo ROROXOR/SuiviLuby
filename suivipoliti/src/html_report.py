@@ -85,7 +85,11 @@ def generate_html_dashboard(
     if not press_breakdown_df.empty:
         for eid, grp in press_breakdown_df.groupby("entity_id"):
             breakdown_by_entity[str(eid)] = [
-                {"source": str(r["source_name"]), "mentions": int(r["mentions_7d"])}
+                {
+                    "source_id": str(r["source_id"]),
+                    "source": str(r["source_name"]),
+                    "mentions": int(r["mentions_7d"]),
+                }
                 for _, r in grp.iterrows()
             ]
 
@@ -273,6 +277,22 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
     </section>
 
+    <!-- 1b. Répartition par canal média (24 flux RSS) -->
+    <section class="section-row">
+      <div class="card">
+        <div class="card-head">
+          <h2>Canaux médias 7j (24 flux) — Candidats<span class="info tip-right" tabindex="0" data-tip="Ventilation des mentions 7j entre Presse écrite (quotidiens & hebdos), TV & Parlement (BFMTV, CNews, Franceinfo, France 24, LCP, Public Sénat) et Radio & Matinales (France Inter 8h20, France Culture, Europe 1, RFI). Réagit aussi au filtre de recherche.">i</span></h2>
+        </div>
+        <div id="candChannels"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Canaux médias 7j (24 flux) — Partis<span class="info tip-left" tabindex="0" data-tip="Même ventilation Presse écrite / TV & Parlement / Radio & Matinales calculée sur les partis politiques.">i</span></h2>
+        </div>
+        <div id="partiChannels"></div>
+      </div>
+    </section>
+
     <!-- 2. Curiosité & Audiences 7j (Wikipédia / Trends / YouTube / GNews / Bluesky) -->
     <section class="section-row">
       <div class="card">
@@ -376,6 +396,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
                 <th data-sort="wiki_views_7d" class="num">Wiki 7j<span class="info" tabindex="0" data-tip="Pages vues sur fr.wikipedia.org (7 derniers jours complets).">i</span></th>
                 <th data-sort="trends_score_fr" class="num">Trends<span class="info" tabindex="0" data-tip="Google Trends FR (geo=FR) normalisé 0-100 via pivot « Assemblée nationale ».">i</span></th>
                 <th data-sort="youtube_views_7d" class="num">YT 7j</th>
+                <th data-sort="bluesky_posts_7d" class="num">Bluesky<span class="info tip-left" tabindex="0" data-tip="Posts Bluesky FR sur 7j (AT Protocol). Actif dès que BLUESKY_HANDLE et BLUESKY_APP_PASSWORD sont renseignés dans les GitHub Secrets.">i</span></th>
                 <th data-sort="momentum_signal">Signal<span class="info tip-left" tabindex="0" data-tip="PIC_MEDIATIQUE : pic Wiki ≥ 2,5× moyenne ou +60%/4s. EN_HAUSSE/EN_BAISSE : ≥ 2 signaux ±15% sur 4s.">i</span></th>
               </tr>
             </thead>
@@ -398,6 +419,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
                 <th data-sort="wiki_views_7d" class="num">Wiki 7j<span class="info" tabindex="0" data-tip="Pages vues sur fr.wikipedia.org (7 derniers jours complets).">i</span></th>
                 <th data-sort="trends_score_fr" class="num">Trends<span class="info" tabindex="0" data-tip="Google Trends FR (geo=FR) normalisé 0-100 via pivot « Assemblée nationale ».">i</span></th>
                 <th data-sort="youtube_views_7d" class="num">YT 7j</th>
+                <th data-sort="bluesky_posts_7d" class="num">Bluesky<span class="info tip-left" tabindex="0" data-tip="Posts Bluesky FR sur 7j (AT Protocol). Actif dès que BLUESKY_HANDLE et BLUESKY_APP_PASSWORD sont renseignés dans les GitHub Secrets.">i</span></th>
                 <th data-sort="momentum_signal">Signal<span class="info tip-left" tabindex="0" data-tip="PIC_MEDIATIQUE : pic Wiki ≥ 2,5× moyenne ou +60%/4s. EN_HAUSSE/EN_BAISSE : ≥ 2 signaux ±15% sur 4s.">i</span></th>
               </tr>
             </thead>
@@ -690,6 +712,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
           <td class="num">${fmtInt(r.wiki_views_7d)}</td>
           <td class="num">${fmtNum(r.trends_score_fr)}</td>
           <td class="num">${fmtInt(r.youtube_views_7d)}</td>
+          <td class="num">${fmtInt(r.bluesky_posts_7d)}</td>
           <td><span class="badge b-${r.momentum_signal}">${r.momentum_signal}</span></td>
         </tr>
       `).join("");
@@ -698,6 +721,55 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
         renderDetail(selectedId);
         renderTables();
       }));
+    }
+
+    const TV_PARLEMENT_IDS = new Set(["bfmtv", "cnews", "france24", "franceinfo", "lcp", "publicsenat"]);
+    const RADIO_MATINALES_IDS = new Set(["rfi", "europe1", "franceinter_8h20", "franceculture_matins"]);
+
+    function renderChannels(rows, containerId) {
+      const el = document.getElementById(containerId);
+      const totals = {
+        presse_ecrite: { label: "Presse écrite (quotidiens & hebdos)", color: "#60a5fa", mentions: 0 },
+        tv_parlement: { label: "TV info & Parlement (LCP / Sénat)", color: "#a78bfa", mentions: 0 },
+        radio_matinales: { label: "Radio & Matinales (Inter / Culture…)", color: "#fbbf24", mentions: 0 },
+      };
+      const bySource = {};
+      rows.forEach(r => {
+        (DATA.press_breakdown[r.entity_id] || []).forEach(s => {
+          const sid = (s.source_id || "").toLowerCase();
+          const m = Number(s.mentions || 0);
+          if (TV_PARLEMENT_IDS.has(sid)) totals.tv_parlement.mentions += m;
+          else if (RADIO_MATINALES_IDS.has(sid)) totals.radio_matinales.mentions += m;
+          else totals.presse_ecrite.mentions += m;
+          bySource[s.source] = (bySource[s.source] || 0) + m;
+        });
+      });
+
+      const grandTotal = totals.presse_ecrite.mentions + totals.tv_parlement.mentions + totals.radio_matinales.mentions;
+      if (!grandTotal) {
+        el.innerHTML = '<div class="empty">Aucune mention média sur cette sélection.</div>';
+        return;
+      }
+
+      const ordered = Object.values(totals).sort((a, b) => b.mentions - a.mentions);
+      const maxM = ordered[0].mentions || 1;
+      const barsHtml = ordered.map(ch => {
+        const pct = (ch.mentions / grandTotal * 100).toFixed(1);
+        return `
+          <div class="bar-row" style="cursor:default;">
+            <div class="bar-label" style="width:215px;" title="${ch.label}">${ch.label}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${(ch.mentions / maxM * 100).toFixed(1)}%;background:${ch.color}"></div></div>
+            <div class="bar-val">${fmtInt(ch.mentions)} (${pct}%)</div>
+          </div>
+        `;
+      }).join("");
+
+      const topSources = Object.entries(bySource).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const chipsHtml = topSources.map(([name, cnt]) =>
+        `<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:0.75rem;color:var(--muted);">${name} · <b style="color:var(--text);">${cnt}</b></span>`
+      ).join(" ");
+
+      el.innerHTML = `${barsHtml}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">${chipsHtml}</div>`;
     }
 
     function renderTables() {
@@ -786,6 +858,8 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       renderKPIs();
       renderBars(cands, "candPressBars", "press_mentions_7d", r => `${fmtInt(r.press_mentions_7d)} (${fmtNum(r.press_share_7d_pct)}%)`);
       renderBars(partis, "partiPressBars", "press_mentions_7d", r => `${fmtInt(r.press_mentions_7d)} (${fmtNum(r.press_share_7d_pct)}%)`);
+      renderChannels(cands, "candChannels");
+      renderChannels(partis, "partiChannels");
       renderRankBoth();
       renderScatterBoth();
       renderBase100Both();
