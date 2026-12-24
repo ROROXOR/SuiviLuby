@@ -268,6 +268,10 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       <button class="pill" data-channel="presse_ecrite">Presse écrite</button>
       <button class="pill" data-channel="radio_matinales">Matinales &amp; Radio</button>
       <button class="pill" data-channel="tv_parlement">TV &amp; Parlement</button>
+      <span class="channel-bar-label" style="margin-left:auto;">Média :</span>
+      <select id="mediaSelect" aria-label="Filtrer par média">
+        <option value="all">Tous les médias</option>
+      </select>
     </div>
 
     <div class="col-headers">
@@ -279,13 +283,13 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     <section class="section-row">
       <div class="card">
         <div class="card-head">
-          <h2>Presse FR 7j — Candidats<span class="info tip-right" tabindex="0" data-tip="Mentions sur 7j dans 24 flux RSS directs (presse, TV info, parlement, matinales radio), dédupliqués quotidiennement par URL. Le % correspond à la part de voix parmi les candidats uniquement.">i</span></h2>
+          <h2><span id="candPressTitle">Presse FR 7j — Candidats</span><span class="info tip-right" tabindex="0" data-tip="Mentions sur 7j dans 24 flux RSS directs (presse, TV info, parlement, matinales radio), dédupliqués quotidiennement par URL. Le % correspond à la part de voix parmi les candidats sur le canal ou média sélectionné.">i</span></h2>
         </div>
         <div id="candPressBars"></div>
       </div>
       <div class="card">
         <div class="card-head">
-          <h2>Presse FR 7j — Partis<span class="info tip-left" tabindex="0" data-tip="Mentions sur 7j dans 24 flux RSS directs (sigles courts RN/PS/LR/LFI/PCF/UPR en casse stricte). Le % correspond à la part de voix parmi les partis uniquement.">i</span></h2>
+          <h2><span id="partiPressTitle">Presse FR 7j — Partis</span><span class="info tip-left" tabindex="0" data-tip="Mentions sur 7j dans 24 flux RSS directs (sigles courts RN/PS/LR/LFI/PCF/UPR en casse stricte). Le % correspond à la part de voix parmi les partis sur le canal ou média sélectionné.">i</span></h2>
         </div>
         <div id="partiPressBars"></div>
       </div>
@@ -510,6 +514,52 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 
     let searchTerm = "";
     let selectedChannel = "all";
+    let selectedMedia = "all";
+
+    const MEDIA_CATALOG = (() => {
+      const map = new Map();
+      Object.values(DATA.press_breakdown || {}).forEach(list => {
+        list.forEach(s => {
+          const sid = (s.source_id || "").toLowerCase();
+          if (!sid) return;
+          const prev = map.get(sid) || { id: sid, name: s.source, channel: channelOf(sid), total: 0 };
+          prev.total += Number(s.mentions || 0);
+          map.set(sid, prev);
+        });
+      });
+      return [...map.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+    })();
+    const MEDIA_NAME_BY_ID = Object.fromEntries(MEDIA_CATALOG.map(m => [m.id, m.name]));
+
+    function matchesMediaFilter(sourceId) {
+      const sid = (sourceId || "").toLowerCase();
+      if (selectedMedia !== "all") return sid === selectedMedia;
+      if (selectedChannel !== "all") return channelOf(sid) === selectedChannel;
+      return true;
+    }
+
+    function activeFilterLabel() {
+      if (selectedMedia !== "all") return MEDIA_NAME_BY_ID[selectedMedia] || selectedMedia;
+      if (selectedChannel !== "all") return CHANNEL_LABELS[selectedChannel] || selectedChannel;
+      return "";
+    }
+
+    function populateMediaSelect() {
+      const sel = document.getElementById("mediaSelect");
+      const list = selectedChannel === "all"
+        ? MEDIA_CATALOG
+        : MEDIA_CATALOG.filter(m => m.channel === selectedChannel);
+      if (selectedMedia !== "all" && !list.some(m => m.id === selectedMedia)) {
+        selectedMedia = "all";
+      }
+      const allLabel = selectedChannel === "all"
+        ? `Tous les médias (${list.length})`
+        : `Tous — ${CHANNEL_LABELS[selectedChannel]} (${list.length})`;
+      sel.innerHTML = `<option value="all">${allLabel}</option>` +
+        list.map(m => `<option value="${m.id}">${m.name} (${fmtInt(m.total)})</option>`).join("");
+      sel.value = selectedMedia;
+    }
+
     const sortState = {
       candidat: { key: "press_mentions_7d", asc: false },
       parti: { key: "press_mentions_7d", asc: false },
@@ -540,9 +590,9 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 
     function withChannelMetrics(category) {
       const catRows = DATA.weekly.filter(r => r.category === category);
-      if (selectedChannel === "all") return catRows;
+      if (selectedChannel === "all" && selectedMedia === "all") return catRows;
       const mapped = catRows.map(r => {
-        const srcs = (DATA.press_breakdown[r.entity_id] || []).filter(s => channelOf(s.source_id) === selectedChannel);
+        const srcs = (DATA.press_breakdown[r.entity_id] || []).filter(s => matchesMediaFilter(s.source_id));
         const mentions = srcs.reduce((acc, s) => acc + Number(s.mentions || 0), 0);
         return { ...r, press_mentions_7d: mentions, press_sources_7d: srcs.length };
       });
@@ -566,7 +616,10 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       const candPress = cands.reduce((a, r) => a + (r.press_mentions_7d || 0), 0);
       const partiPress = partis.reduce((a, r) => a + (r.press_mentions_7d || 0), 0);
       const pics = DATA.weekly.filter(r => r.momentum_signal === "PIC_MEDIATIQUE").length;
-      const chSuffix = selectedChannel === "all" ? "" : ` · ${CHANNEL_LABELS[selectedChannel]}`;
+      const lbl = activeFilterLabel();
+      const chSuffix = lbl ? ` · ${lbl}` : "";
+      document.getElementById("candPressTitle").textContent = `Presse FR 7j — Candidats${chSuffix}`;
+      document.getElementById("partiPressTitle").textContent = `Presse FR 7j — Partis${chSuffix}`;
       document.getElementById("kpis").innerHTML = `
         <div class="kpi"><div class="kpi-label">Candidats / Partis</div><div class="kpi-val">${cands.length} / ${partis.length}</div></div>
         <div class="kpi"><div class="kpi-label">Mentions — Candidats${chSuffix}</div><div class="kpi-val" style="color:var(--accent)">${fmtInt(candPress)}</div></div>
@@ -770,9 +823,26 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 
     function setChannel(ch) {
       selectedChannel = ch;
+      selectedMedia = "all";
       document.querySelectorAll("#channelBar .pill").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.channel === selectedChannel);
       });
+      populateMediaSelect();
+      renderAll();
+    }
+
+    function setMedia(mediaId) {
+      selectedMedia = mediaId || "all";
+      if (selectedMedia !== "all") {
+        const ch = channelOf(selectedMedia);
+        if (selectedChannel !== "all" && selectedChannel !== ch) {
+          selectedChannel = ch;
+          document.querySelectorAll("#channelBar .pill").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.channel === selectedChannel);
+          });
+        }
+      }
+      populateMediaSelect();
       renderAll();
     }
 
@@ -786,11 +856,14 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       const bySource = {};
       rows.forEach(r => {
         (DATA.press_breakdown[r.entity_id] || []).forEach(s => {
-          const ch = channelOf(s.source_id);
+          const sid = (s.source_id || "").toLowerCase();
+          const ch = channelOf(sid);
           const m = Number(s.mentions || 0);
           totals[ch].mentions += m;
           if (selectedChannel === "all" || ch === selectedChannel) {
-            bySource[s.source] = (bySource[s.source] || 0) + m;
+            const cur = bySource[sid] || { id: sid, name: s.source, mentions: 0 };
+            cur.mentions += m;
+            bySource[sid] = cur;
           }
         });
       });
@@ -805,8 +878,8 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       const maxM = ordered[0].mentions || 1;
       const barsHtml = ordered.map(ch => {
         const pct = (ch.mentions / grandTotal * 100).toFixed(1);
-        const isActive = selectedChannel === ch.key;
-        const opacity = selectedChannel !== "all" && !isActive ? "opacity:0.42;" : "";
+        const isActive = selectedChannel === ch.key && selectedMedia === "all";
+        const opacity = selectedChannel !== "all" && selectedChannel !== ch.key ? "opacity:0.42;" : "";
         const activeBg = isActive ? "background:var(--surface-2);outline:1px solid var(--accent);" : "";
         return `
           <div class="bar-row channel-click" data-channel="${ch.key}" style="${opacity}${activeBg}" title="Cliquer pour filtrer sur ${ch.label}">
@@ -817,15 +890,24 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
         `;
       }).join("");
 
-      const topSources = Object.entries(bySource).sort((a, b) => b[1] - a[1]).slice(0, 8);
-      const chipsHtml = topSources.map(([name, cnt]) =>
-        `<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:0.75rem;color:var(--muted);">${name} · <b style="color:var(--text);">${cnt}</b></span>`
-      ).join(" ");
+      const topSources = Object.values(bySource).sort((a, b) => b.mentions - a.mentions).slice(0, 10);
+      const chipsHtml = topSources.map(src => {
+        const active = selectedMedia === src.id;
+        const style = active
+          ? "background:var(--accent);color:#071126;border-color:var(--accent);font-weight:600;"
+          : "background:var(--surface-2);color:var(--muted);border-color:var(--border);";
+        const numColor = active ? "#071126" : "var(--text)";
+        return `<button type="button" class="media-chip" data-media="${src.id}" style="cursor:pointer;display:inline-block;padding:3px 9px;border-radius:999px;border:1px solid;font-size:0.75rem;${style}" title="Filtrer sur ${src.name}">${src.name} · <b style="color:${numColor};">${src.mentions}</b></button>`;
+      }).join(" ");
 
       el.innerHTML = `${barsHtml}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">${chipsHtml}</div>`;
       el.querySelectorAll(".channel-click").forEach(row => row.addEventListener("click", () => {
         const target = row.dataset.channel;
-        setChannel(selectedChannel === target ? "all" : target);
+        setChannel(selectedChannel === target && selectedMedia === "all" ? "all" : target);
+      }));
+      el.querySelectorAll(".media-chip").forEach(btn => btn.addEventListener("click", () => {
+        const target = btn.dataset.media;
+        setMedia(selectedMedia === target ? "all" : target);
       }));
     }
 
@@ -838,7 +920,8 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       const ent = DATA.weekly.find(r => r.entity_id === eid);
       if (!ent) return;
       document.getElementById("detailEntitySelect").value = eid;
-      const chBadge = selectedChannel === "all" ? "" : ` — ${CHANNEL_LABELS[selectedChannel]}`;
+      const lbl = activeFilterLabel();
+      const chBadge = lbl ? ` — ${lbl}` : "";
       document.getElementById("detailTitle").textContent = `Détail — [${CAT_LABELS[ent.category] || ent.category}] ${ent.name}${chBadge}`;
       const h = DATA.histories[eid] || {};
 
@@ -881,31 +964,30 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       }
 
       const rawSources = DATA.press_breakdown[eid] || [];
-      const sources = selectedChannel === "all"
-        ? rawSources
-        : rawSources.filter(s => channelOf(s.source_id) === selectedChannel);
+      const sources = rawSources.filter(s => matchesMediaFilter(s.source_id));
       const srcEl = document.getElementById("detailPressSources");
       if (!sources.length) {
-        srcEl.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">Aucune mention sur ce canal sur les 7 derniers jours.</div>';
+        srcEl.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">Aucune mention sur ce média/canal sur les 7 derniers jours.</div>';
       } else {
         const maxM = sources[0].mentions || 1;
         srcEl.innerHTML = sources.map(s => `
-          <div class="bar-row" style="cursor:default;">
+          <div class="bar-row" style="cursor:pointer;" data-media="${(s.source_id || "").toLowerCase()}" title="Filtrer toute la page sur ${s.source}">
             <div class="bar-label">${s.source}</div>
             <div class="bar-track"><div class="bar-fill" style="width:${(s.mentions / maxM * 100).toFixed(1)}%"></div></div>
             <div class="bar-val">${s.mentions} art.</div>
           </div>
         `).join("");
+        srcEl.querySelectorAll(".bar-row[data-media]").forEach(row => row.addEventListener("click", () => {
+          const target = row.dataset.media;
+          if (target) setMedia(selectedMedia === target ? "all" : target);
+        }));
       }
 
       const rawArticles = (DATA.press_articles || {})[eid] || [];
-      const articles = (selectedChannel === "all"
-        ? rawArticles
-        : rawArticles.filter(a => channelOf(a.source_id) === selectedChannel)
-      ).slice(0, 15);
+      const articles = rawArticles.filter(a => matchesMediaFilter(a.source_id)).slice(0, 15);
       const artEl = document.getElementById("detailPressArticles");
       if (!articles.length) {
-        artEl.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">Aucun titre RSS sur ce canal sur les 7 derniers jours.</div>';
+        artEl.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">Aucun titre RSS sur ce média/canal sur les 7 derniers jours.</div>';
       } else {
         const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
         artEl.innerHTML = articles.map(a => `
@@ -933,6 +1015,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     document.querySelectorAll("#channelBar .pill").forEach(btn => btn.addEventListener("click", () => setChannel(btn.dataset.channel)));
+    document.getElementById("mediaSelect").addEventListener("change", e => setMedia(e.target.value));
     document.getElementById("rankMetricSelect").addEventListener("change", renderRankBoth);
     document.getElementById("scatterXSelect").addEventListener("change", renderScatterBoth);
     document.getElementById("scatterYSelect").addEventListener("change", renderScatterBoth);
@@ -947,6 +1030,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       renderTables();
     }));
 
+    populateMediaSelect();
     renderAll();
   </script>
 </body>
