@@ -1,5 +1,10 @@
 # Observatoires — SuiviLuby & SuiviPoliti
 
+🌐 **Tableaux de bord en ligne (GitHub Pages)** :
+- **Portail** : https://roroxor.github.io/SuiviLuby/
+- **SuiviLuby** *(Marchés collectibles)* : https://roroxor.github.io/SuiviLuby/suiviluby/
+- **SuiviPoliti** *(Politique française)* : https://roroxor.github.io/SuiviLuby/suivipoliti/
+
 Monorepo **local-first & automatisé** (Python + SQLite + GitHub Actions) regroupant deux observatoires partageant un socle minimal (`common/`) :
 
 1. **`suiviluby/`** — Observatoire Multi-Marchés (**Sneakers, Pokémon, Magic, One Piece, Labubu**) : Prix (**Scryfall**, **TCGdex**, **OPTCG API**, **eBay Browse** optionnel, manuel) · Google Trends (culture vs finance) · YouTube · Reddit.
