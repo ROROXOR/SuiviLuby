@@ -214,7 +214,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     <header>
       <div>
         <h1>__TITLE__</h1>
-        <div class="subtitle">Vue parallèle Candidats (gauche) vs Partis politiques (droite) — Presse FR · Wikipédia FR · Google Trends FR · YouTube FR</div>
+        <div class="subtitle">Vue parallèle Candidats (gauche) vs Partis politiques (droite) — Presse FR (24 RSS) · Wikipédia FR · Google Trends FR · YouTube FR · Bluesky FR</div>
       </div>
       <div class="stamp" id="stamp"></div>
     </header>
@@ -371,7 +371,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
             <thead>
               <tr>
                 <th data-sort="name">Candidat</th>
-                <th data-sort="press_mentions_7d" class="num">Presse<span class="info" tabindex="0" data-tip="Articles distincts sur 7j (11 flux RSS FR).">i</span></th>
+                <th data-sort="press_mentions_7d" class="num">Presse<span class="info" tabindex="0" data-tip="Articles distincts sur 7j (24 flux RSS FR : presse, TV, parlement, matinales radio).">i</span></th>
                 <th data-sort="press_share_7d_pct" class="num">Part</th>
                 <th data-sort="wiki_views_7d" class="num">Wiki 7j<span class="info" tabindex="0" data-tip="Pages vues sur fr.wikipedia.org (7 derniers jours complets).">i</span></th>
                 <th data-sort="trends_score_fr" class="num">Trends<span class="info" tabindex="0" data-tip="Google Trends FR (geo=FR) normalisé 0-100 via pivot « Assemblée nationale ».">i</span></th>
@@ -393,7 +393,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
             <thead>
               <tr>
                 <th data-sort="name">Parti</th>
-                <th data-sort="press_mentions_7d" class="num">Presse<span class="info" tabindex="0" data-tip="Articles distincts sur 7j (11 flux RSS FR).">i</span></th>
+                <th data-sort="press_mentions_7d" class="num">Presse<span class="info" tabindex="0" data-tip="Articles distincts sur 7j (24 flux RSS FR : presse, TV, parlement, matinales radio).">i</span></th>
                 <th data-sort="press_share_7d_pct" class="num">Part</th>
                 <th data-sort="wiki_views_7d" class="num">Wiki 7j<span class="info" tabindex="0" data-tip="Pages vues sur fr.wikipedia.org (7 derniers jours complets).">i</span></th>
                 <th data-sort="trends_score_fr" class="num">Trends<span class="info" tabindex="0" data-tip="Google Trends FR (geo=FR) normalisé 0-100 via pivot « Assemblée nationale ».">i</span></th>
