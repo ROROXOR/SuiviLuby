@@ -76,7 +76,7 @@ def _load_tables(
         )
         press_articles_df = pd.read_sql_query(
             """
-            SELECT m.entity_id, a.published_at, a.source_name, a.title, a.url
+            SELECT m.entity_id, a.published_at, a.source_id, a.source_name, a.title, a.url
             FROM press_mentions m
             INNER JOIN press_articles a ON a.url_hash = m.url_hash
             WHERE a.published_at >= ?

@@ -99,11 +99,12 @@ def generate_html_dashboard(
             articles_by_entity[str(eid)] = [
                 {
                     "date": str(r["published_at"]),
+                    "source_id": str(r["source_id"]) if "source_id" in grp.columns and pd.notna(r["source_id"]) else "",
                     "source": str(r["source_name"]),
                     "title": str(r["title"]),
                     "url": str(r["url"]),
                 }
-                for _, r in grp.head(15).iterrows()
+                for _, r in grp.head(40).iterrows()
             ]
 
     payload = {
@@ -148,7 +149,12 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
     .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
     .kpi-val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .channel-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
+    .channel-bar-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin-right: 4px; }
+    .pill { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 6px 13px; border-radius: 999px; cursor: pointer; font-size: 0.83rem; transition: 0.15s; }
+    .pill:hover { border-color: var(--accent); }
+    .pill.active { background: var(--accent); color: #071126; border-color: var(--accent); font-weight: 600; }
     .family-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.82rem; color: var(--muted); }
     .family-legend span { display: inline-flex; align-items: center; gap: 6px; }
     .search-box { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 8px; font-size: 0.88rem; min-width: 240px; }
@@ -254,6 +260,14 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     <div class="toolbar">
       <div class="family-legend" id="familyLegend"></div>
       <input class="search-box" id="searchInput" type="search" placeholder="Filtrer un candidat ou un parti..." />
+    </div>
+
+    <div class="channel-bar" id="channelBar">
+      <span class="channel-bar-label">Canal média (RSS) :</span>
+      <button class="pill active" data-channel="all">Tous les canaux (24)</button>
+      <button class="pill" data-channel="presse_ecrite">Presse écrite</button>
+      <button class="pill" data-channel="radio_matinales">Matinales &amp; Radio</button>
+      <button class="pill" data-channel="tv_parlement">TV &amp; Parlement</button>
     </div>
 
     <div class="col-headers">
@@ -478,8 +492,24 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       autre: "Autre",
     };
     const CAT_LABELS = { parti: "Parti", candidat: "Candidat" };
+    const CHANNEL_LABELS = {
+      all: "Tous canaux",
+      presse_ecrite: "Presse écrite",
+      radio_matinales: "Matinales & Radio",
+      tv_parlement: "TV & Parlement",
+    };
+    const TV_PARLEMENT_IDS = new Set(["bfmtv", "cnews", "france24", "franceinfo", "lcp", "publicsenat"]);
+    const RADIO_MATINALES_IDS = new Set(["rfi", "europe1", "franceinter_8h20", "franceculture_matins"]);
+
+    function channelOf(sourceId) {
+      const sid = (sourceId || "").toLowerCase();
+      if (TV_PARLEMENT_IDS.has(sid)) return "tv_parlement";
+      if (RADIO_MATINALES_IDS.has(sid)) return "radio_matinales";
+      return "presse_ecrite";
+    }
 
     let searchTerm = "";
+    let selectedChannel = "all";
     const sortState = {
       candidat: { key: "press_mentions_7d", asc: false },
       parti: { key: "press_mentions_7d", asc: false },
@@ -508,24 +538,39 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     function fmtInt(v) { return (v === null || v === undefined || Number.isNaN(v)) ? "—" : Math.round(Number(v)).toLocaleString("fr-FR"); }
     function fmtNum(v, d = 1) { return (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }); }
 
+    function withChannelMetrics(category) {
+      const catRows = DATA.weekly.filter(r => r.category === category);
+      if (selectedChannel === "all") return catRows;
+      const mapped = catRows.map(r => {
+        const srcs = (DATA.press_breakdown[r.entity_id] || []).filter(s => channelOf(s.source_id) === selectedChannel);
+        const mentions = srcs.reduce((acc, s) => acc + Number(s.mentions || 0), 0);
+        return { ...r, press_mentions_7d: mentions, press_sources_7d: srcs.length };
+      });
+      const total = mapped.reduce((acc, r) => acc + r.press_mentions_7d, 0);
+      return mapped.map(r => ({
+        ...r,
+        press_share_7d_pct: total > 0 ? Math.round((r.press_mentions_7d / total) * 10000) / 100 : null,
+      }));
+    }
+
     function rowsFor(category) {
-      return DATA.weekly.filter(r => {
-        if (r.category !== category) return false;
+      return withChannelMetrics(category).filter(r => {
         if (searchTerm && !(r.name.toLowerCase().includes(searchTerm) || r.entity_id.toLowerCase().includes(searchTerm))) return false;
         return true;
       });
     }
 
     function renderKPIs() {
-      const cands = DATA.weekly.filter(r => r.category === "candidat");
-      const partis = DATA.weekly.filter(r => r.category === "parti");
+      const cands = withChannelMetrics("candidat");
+      const partis = withChannelMetrics("parti");
       const candPress = cands.reduce((a, r) => a + (r.press_mentions_7d || 0), 0);
       const partiPress = partis.reduce((a, r) => a + (r.press_mentions_7d || 0), 0);
       const pics = DATA.weekly.filter(r => r.momentum_signal === "PIC_MEDIATIQUE").length;
+      const chSuffix = selectedChannel === "all" ? "" : ` · ${CHANNEL_LABELS[selectedChannel]}`;
       document.getElementById("kpis").innerHTML = `
         <div class="kpi"><div class="kpi-label">Candidats / Partis</div><div class="kpi-val">${cands.length} / ${partis.length}</div></div>
-        <div class="kpi"><div class="kpi-label">Mentions Presse — Candidats</div><div class="kpi-val" style="color:var(--accent)">${fmtInt(candPress)}</div></div>
-        <div class="kpi"><div class="kpi-label">Mentions Presse — Partis</div><div class="kpi-val" style="color:var(--ok)">${fmtInt(partiPress)}</div></div>
+        <div class="kpi"><div class="kpi-label">Mentions — Candidats${chSuffix}</div><div class="kpi-val" style="color:var(--accent)">${fmtInt(candPress)}</div></div>
+        <div class="kpi"><div class="kpi-label">Mentions — Partis${chSuffix}</div><div class="kpi-val" style="color:var(--ok)">${fmtInt(partiPress)}</div></div>
         <div class="kpi"><div class="kpi-label">Pics médiatiques</div><div class="kpi-val" style="color:var(--warn)">${pics}</div></div>
       `;
     }
@@ -723,25 +768,30 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       }));
     }
 
-    const TV_PARLEMENT_IDS = new Set(["bfmtv", "cnews", "france24", "franceinfo", "lcp", "publicsenat"]);
-    const RADIO_MATINALES_IDS = new Set(["rfi", "europe1", "franceinter_8h20", "franceculture_matins"]);
+    function setChannel(ch) {
+      selectedChannel = ch;
+      document.querySelectorAll("#channelBar .pill").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.channel === selectedChannel);
+      });
+      renderAll();
+    }
 
     function renderChannels(rows, containerId) {
       const el = document.getElementById(containerId);
       const totals = {
-        presse_ecrite: { label: "Presse écrite (quotidiens & hebdos)", color: "#60a5fa", mentions: 0 },
-        tv_parlement: { label: "TV info & Parlement (LCP / Sénat)", color: "#a78bfa", mentions: 0 },
-        radio_matinales: { label: "Radio & Matinales (Inter / Culture…)", color: "#fbbf24", mentions: 0 },
+        presse_ecrite: { key: "presse_ecrite", label: "Presse écrite (quotidiens & hebdos)", color: "#60a5fa", mentions: 0 },
+        tv_parlement: { key: "tv_parlement", label: "TV info & Parlement (LCP / Sénat)", color: "#a78bfa", mentions: 0 },
+        radio_matinales: { key: "radio_matinales", label: "Matinales & Radio (Inter / Culture…)", color: "#fbbf24", mentions: 0 },
       };
       const bySource = {};
       rows.forEach(r => {
         (DATA.press_breakdown[r.entity_id] || []).forEach(s => {
-          const sid = (s.source_id || "").toLowerCase();
+          const ch = channelOf(s.source_id);
           const m = Number(s.mentions || 0);
-          if (TV_PARLEMENT_IDS.has(sid)) totals.tv_parlement.mentions += m;
-          else if (RADIO_MATINALES_IDS.has(sid)) totals.radio_matinales.mentions += m;
-          else totals.presse_ecrite.mentions += m;
-          bySource[s.source] = (bySource[s.source] || 0) + m;
+          totals[ch].mentions += m;
+          if (selectedChannel === "all" || ch === selectedChannel) {
+            bySource[s.source] = (bySource[s.source] || 0) + m;
+          }
         });
       });
 
@@ -755,9 +805,12 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       const maxM = ordered[0].mentions || 1;
       const barsHtml = ordered.map(ch => {
         const pct = (ch.mentions / grandTotal * 100).toFixed(1);
+        const isActive = selectedChannel === ch.key;
+        const opacity = selectedChannel !== "all" && !isActive ? "opacity:0.42;" : "";
+        const activeBg = isActive ? "background:var(--surface-2);outline:1px solid var(--accent);" : "";
         return `
-          <div class="bar-row" style="cursor:default;">
-            <div class="bar-label" style="width:215px;" title="${ch.label}">${ch.label}</div>
+          <div class="bar-row channel-click" data-channel="${ch.key}" style="${opacity}${activeBg}" title="Cliquer pour filtrer sur ${ch.label}">
+            <div class="bar-label" style="width:225px;">${ch.label}</div>
             <div class="bar-track"><div class="bar-fill" style="width:${(ch.mentions / maxM * 100).toFixed(1)}%;background:${ch.color}"></div></div>
             <div class="bar-val">${fmtInt(ch.mentions)} (${pct}%)</div>
           </div>
@@ -770,6 +823,10 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       ).join(" ");
 
       el.innerHTML = `${barsHtml}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">${chipsHtml}</div>`;
+      el.querySelectorAll(".channel-click").forEach(row => row.addEventListener("click", () => {
+        const target = row.dataset.channel;
+        setChannel(selectedChannel === target ? "all" : target);
+      }));
     }
 
     function renderTables() {
@@ -781,7 +838,8 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       const ent = DATA.weekly.find(r => r.entity_id === eid);
       if (!ent) return;
       document.getElementById("detailEntitySelect").value = eid;
-      document.getElementById("detailTitle").textContent = `Détail — [${CAT_LABELS[ent.category] || ent.category}] ${ent.name}`;
+      const chBadge = selectedChannel === "all" ? "" : ` — ${CHANNEL_LABELS[selectedChannel]}`;
+      document.getElementById("detailTitle").textContent = `Détail — [${CAT_LABELS[ent.category] || ent.category}] ${ent.name}${chBadge}`;
       const h = DATA.histories[eid] || {};
 
       const wikiDaily = h.wiki_daily || [];
@@ -822,10 +880,13 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
         ]);
       }
 
-      const sources = DATA.press_breakdown[eid] || [];
+      const rawSources = DATA.press_breakdown[eid] || [];
+      const sources = selectedChannel === "all"
+        ? rawSources
+        : rawSources.filter(s => channelOf(s.source_id) === selectedChannel);
       const srcEl = document.getElementById("detailPressSources");
       if (!sources.length) {
-        srcEl.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">Aucune mention détaillée par journal sur les 7 derniers jours.</div>';
+        srcEl.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">Aucune mention sur ce canal sur les 7 derniers jours.</div>';
       } else {
         const maxM = sources[0].mentions || 1;
         srcEl.innerHTML = sources.map(s => `
@@ -837,10 +898,14 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
         `).join("");
       }
 
-      const articles = (DATA.press_articles || {})[eid] || [];
+      const rawArticles = (DATA.press_articles || {})[eid] || [];
+      const articles = (selectedChannel === "all"
+        ? rawArticles
+        : rawArticles.filter(a => channelOf(a.source_id) === selectedChannel)
+      ).slice(0, 15);
       const artEl = document.getElementById("detailPressArticles");
       if (!articles.length) {
-        artEl.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">Aucun titre RSS enregistré sur les 7 derniers jours.</div>';
+        artEl.innerHTML = '<div style="color:var(--muted);font-size:0.85rem;">Aucun titre RSS sur ce canal sur les 7 derniers jours.</div>';
       } else {
         const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
         artEl.innerHTML = articles.map(a => `
@@ -867,6 +932,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       if (selectedId) renderDetail(selectedId);
     }
 
+    document.querySelectorAll("#channelBar .pill").forEach(btn => btn.addEventListener("click", () => setChannel(btn.dataset.channel)));
     document.getElementById("rankMetricSelect").addEventListener("change", renderRankBoth);
     document.getElementById("scatterXSelect").addEventListener("change", renderScatterBoth);
     document.getElementById("scatterYSelect").addEventListener("change", renderScatterBoth);
