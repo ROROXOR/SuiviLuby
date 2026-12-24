@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       sources:
-        description: "Sources à exécuter (ex: all, press_rss gnews wikipedia trends youtube, none)"
+        description: "Sources à exécuter (ex: all, press_rss gnews wikipedia trends youtube bluesky, none)"
         required: false
         default: "all"
       force:
@@ -44,6 +44,8 @@ jobs:
       - name: Run SuiviPoliti weekly collection & analysis
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |

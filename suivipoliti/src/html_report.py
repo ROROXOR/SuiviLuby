@@ -223,8 +223,8 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       <summary><span class="info" style="margin:0;">i</span> Méthodologie : comment sont collectées et calculées les données ?</summary>
       <div class="methodo-grid">
         <div>
-          <h3>Presse FR (flux RSS directs)</h3>
-          <p>11 flux RSS officiels de journaux français (Le Monde, Le Figaro, Libération, 20 Minutes, France 24, La Croix, L'Humanité, Franceinfo, Le Parisien, Ouest-France, BFMTV), collectés chaque jour et dédupliqués par URL sur 7j. Les sigles courts (RN, PS, LR, LFI, PCF, UPR) sont détectés en casse stricte. La part de voix (%) est calculée séparément pour les candidats et pour les partis.</p>
+          <h3>Presse FR &amp; Matinales Radio/TV (24 flux RSS directs)</h3>
+          <p>24 flux RSS officiels de médias français (quotidiens nationaux et régionaux, hebdos droite/centre/gauche, TV info, LCP, Public Sénat, RFI, Europe 1 et matinales France Inter 8h20 / France Culture), collectés chaque jour et dédupliqués par URL sur 7j. Les sigles courts (RN, PS, LR, LFI, PCF, UPR) sont détectés en casse stricte. La part de voix (%) est calculée séparément pour les candidats et pour les partis.</p>
         </div>
         <div>
           <h3>Google News FR (when:7d)</h3>
@@ -235,12 +235,12 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
           <p><code>pytrends</code> en France (<code>geo=FR</code>, fenêtre 3 mois), moyenne des 7 derniers jours. Pour comparer plus de 5 entités, chaque catégorie est envoyée par lots de 4 + 1 terme pivot commun (« Assemblée nationale ») : <code>ratio = entité / pivot</code>, puis renormalisation 0–100 sur la catégorie (100 = leader de la semaine). Les très petits volumes face au leader d'un lot peuvent être arrondis à 0 par Google.</p>
         </div>
         <div>
-          <h3>Wikipédia FR &amp; YouTube FR</h3>
-          <p><b>Wikipédia :</b> API officielle Wikimedia Pageviews sur les 7 derniers jours complets (total + pic journalier). <b>YouTube :</b> API Data v3 (<code>regionCode=FR</code>, <code>relevanceLanguage=fr</code>), cumul des vues des vidéos publiées sur 7j (max 50 vidéos/entité).</p>
+          <h3>Wikipédia FR, YouTube FR &amp; Bluesky FR</h3>
+          <p><b>Wikipédia :</b> API officielle Wikimedia Pageviews (vues journalières sur 14j + cumul 7j et pic). <b>YouTube :</b> API Data v3 (<code>regionCode=FR</code>, <code>relevanceLanguage=fr</code>), cumul des vues des vidéos publiées sur 7j. <b>Bluesky :</b> API AT Protocol (posts &amp; engagement FR sur 7j, actif si <code>BLUESKY_HANDLE</code> + App Password configurés).</p>
         </div>
         <div>
           <h3>Base 100 &amp; Signaux de dynamique</h3>
-          <p><b>Base 100 :</b> chaque entité démarre à 100 sur sa première semaine non nulle, puis moyenne par famille politique. <b>Dynamique :</b> <code>PIC_MEDIATIQUE</code> si pic Wikipédia ≥ 2,5× la moyenne journalière ou +60 % sur 4 sem. ; <code>EN_HAUSSE</code> / <code>EN_BAISSE</code> si au moins 2 signaux varient de ±15 % sur 4 sem.</p>
+          <p><b>Base 100 :</b> chaque entité démarre à 100 sur sa première date non nulle, puis moyenne par famille politique (journalier dès le jour 1 sur Wikipédia &amp; Presse, puis hebdo au-delà de 3 semaines). <b>Dynamique :</b> <code>PIC_MEDIATIQUE</code> si pic Wikipédia ≥ 2,5× la moyenne journalière ou +60 % sur 4 sem. ; <code>EN_HAUSSE</code> / <code>EN_BAISSE</code> si au moins 2 signaux varient de ±15 % sur 4 sem.</p>
         </div>
       </div>
     </details>
@@ -261,28 +261,30 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     <section class="section-row">
       <div class="card">
         <div class="card-head">
-          <h2>Presse FR 7j — Candidats<span class="info tip-right" tabindex="0" data-tip="Mentions sur 7j dans 11 flux RSS directs de journaux français (dédupliqués quotidiennement par URL). Le % correspond à la part de voix parmi les candidats uniquement.">i</span></h2>
+          <h2>Presse FR 7j — Candidats<span class="info tip-right" tabindex="0" data-tip="Mentions sur 7j dans 24 flux RSS directs (presse, TV info, parlement, matinales radio), dédupliqués quotidiennement par URL. Le % correspond à la part de voix parmi les candidats uniquement.">i</span></h2>
         </div>
         <div id="candPressBars"></div>
       </div>
       <div class="card">
         <div class="card-head">
-          <h2>Presse FR 7j — Partis<span class="info tip-left" tabindex="0" data-tip="Mentions sur 7j dans 11 flux RSS directs (sigles courts RN/PS/LR/LFI/PCF/UPR en casse stricte). Le % correspond à la part de voix parmi les partis uniquement.">i</span></h2>
+          <h2>Presse FR 7j — Partis<span class="info tip-left" tabindex="0" data-tip="Mentions sur 7j dans 24 flux RSS directs (sigles courts RN/PS/LR/LFI/PCF/UPR en casse stricte). Le % correspond à la part de voix parmi les partis uniquement.">i</span></h2>
         </div>
         <div id="partiPressBars"></div>
       </div>
     </section>
 
-    <!-- 2. Curiosité & Audiences 7j (Wikipédia / Trends / YouTube / GNews) -->
+    <!-- 2. Curiosité & Audiences 7j (Wikipédia / Trends / YouTube / GNews / Bluesky) -->
     <section class="section-row">
       <div class="card">
         <div class="card-head">
-          <h2>Audiences & Curiosité 7j — Candidats<span class="info tip-right" tabindex="0" data-tip="Compare les candidats sur Wikipédia FR (API Wikimedia), Google Trends FR (normalisé 0-100 via pivot), YouTube FR (vues 7j) ou Google News RSS.">i</span></h2>
+          <h2>Audiences & Curiosité 7j — Candidats<span class="info tip-right" tabindex="0" data-tip="Compare les candidats sur Wikipédia FR (API Wikimedia), Google Trends FR (normalisé 0-100 via pivot), YouTube FR (vues 7j), Google News RSS ou Bluesky FR.">i</span></h2>
           <select id="rankMetricSelect">
             <option value="wiki_views_7d">Wikipédia FR — Vues 7j</option>
             <option value="trends_score_fr">Google Trends FR (0–100)</option>
             <option value="youtube_views_7d">YouTube FR — Vues 7j</option>
             <option value="gnews_articles_7d">Google News FR — Articles 7j</option>
+            <option value="bluesky_engagement_7d">Bluesky FR — Engagement 7j</option>
+            <option value="bluesky_posts_7d">Bluesky FR — Posts 7j</option>
           </select>
         </div>
         <div id="candRankBars"></div>
@@ -309,6 +311,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
               <option value="trends_score_fr">Google Trends FR</option>
               <option value="youtube_views_7d">YouTube FR (7j)</option>
               <option value="gnews_articles_7d">Google News (7j)</option>
+              <option value="bluesky_engagement_7d">Bluesky FR (eng. 7j)</option>
             </select>
             <span>Y:</span>
             <select id="scatterYSelect">
@@ -317,6 +320,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
               <option value="trends_score_fr">Google Trends FR</option>
               <option value="youtube_views_7d">YouTube FR (7j)</option>
               <option value="gnews_articles_7d">Google News (7j)</option>
+              <option value="bluesky_engagement_7d">Bluesky FR (eng. 7j)</option>
             </select>
           </div>
         </div>

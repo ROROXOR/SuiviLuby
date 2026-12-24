@@ -214,6 +214,8 @@ def build_weekly_entity_report(
         trends_df = _metric_series(attention_df, eid, "google_trends", "score_normalized_fr")
         yt_vid_df = _metric_series(attention_df, eid, "youtube", "new_videos_7d")
         yt_views_df = _metric_series(attention_df, eid, "youtube", "views_7d")
+        bsky_posts_df = _metric_series(attention_df, eid, "bluesky", "posts_7d")
+        bsky_eng_df = _metric_series(attention_df, eid, "bluesky", "engagement_7d")
 
         press_mentions = _latest_metric(press_m_df)
         press_sources = _latest_metric(press_s_df)
@@ -223,6 +225,8 @@ def build_weekly_entity_report(
         trends_score = _latest_metric(trends_df)
         yt_videos = _latest_metric(yt_vid_df)
         yt_views = _latest_metric(yt_views_df)
+        bsky_posts = _latest_metric(bsky_posts_df)
+        bsky_engagement = _latest_metric(bsky_eng_df)
 
         wiki_peak_ratio: float | None = None
         if wiki_views is not None and wiki_views > 0 and wiki_peak is not None:
@@ -259,6 +263,8 @@ def build_weekly_entity_report(
                 "trends_delta_4w_pct": trends_delta_4w,
                 "youtube_new_videos_7d": yt_videos,
                 "youtube_views_7d": yt_views,
+                "bluesky_posts_7d": bsky_posts,
+                "bluesky_engagement_7d": bsky_engagement,
                 "content_velocity_4w": content_velocity_4w,
                 "momentum_signal": signal,
             }

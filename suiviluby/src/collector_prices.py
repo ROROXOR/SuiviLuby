@@ -278,6 +278,183 @@ class TCGdexAdapter:
         raise RuntimeError(f"Échec TCGdex pour {card_id}: {last_exc}") from last_exc
 
 
+class OPTCGAdapter:
+    """Adaptateur API OPTCG (optcgapi.com — gratuit, sans clé, prix marché One Piece TCG USD)."""
+
+    name = "optcg"
+
+    def __init__(
+        self,
+        session: requests.Session | None = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
+        sleep_sec: float | None = None,
+        max_retries: int = 3,
+    ) -> None:
+        self.session = session if session is not None else requests.Session()
+        self.sleep_fn = sleep_fn
+        self.sleep_sec = sleep_sec if sleep_sec is not None else get_float_env("OPTCG_SLEEP_SEC", 0.3)
+        self.max_retries = max_retries
+        self.headers = {
+            "User-Agent": "SuiviLuby/1.0 (local hype observatory)",
+            "Accept": "application/json",
+        }
+
+    def supports(self, item: Item) -> bool:
+        ref = (item.price_source_url_or_id or "").strip().lower()
+        return ref.startswith("optcg:")
+
+    def fetch(self, item: Item) -> PriceRecord | None:
+        raw = (item.price_source_url_or_id or "").strip()
+        target = raw[len("optcg:") :].strip()
+        if not target:
+            return None
+
+        variant_id: str | None = None
+        if "|" in target:
+            card_id, variant_id = [p.strip() for p in target.split("|", 1)]
+        else:
+            card_id = target
+
+        url = f"https://optcgapi.com/api/sets/card/{card_id}/"
+        last_exc: Exception | None = None
+
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                resp = self.session.get(url, headers=self.headers, timeout=15)
+                if resp.status_code in {429, 500, 502, 503, 504} and attempt < self.max_retries:
+                    self.sleep_fn(2.0 * attempt)
+                    continue
+                resp.raise_for_status()
+                self.sleep_fn(self.sleep_sec)
+                variants = resp.json() or []
+                if not isinstance(variants, list) or not variants:
+                    return None
+
+                chosen = None
+                if variant_id:
+                    for v in variants:
+                        if str(v.get("card_image_id") or "").lower() == variant_id.lower():
+                            chosen = v
+                            break
+                if chosen is None:
+                    chosen = variants[0]
+
+                price_val = chosen.get("market_price") or chosen.get("inventory_price")
+                if price_val in (None, "", 0, 0.0):
+                    logger.warning("[Prices/OPTCG] Aucun prix retourné pour %s (%s)", item.item_id, target)
+                    return None
+
+                return PriceRecord(
+                    item_id=item.item_id,
+                    source="optcg",
+                    currency="USD",
+                    price_type="trend_price",
+                    price_value=float(price_val),
+                )
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                if attempt < self.max_retries:
+                    self.sleep_fn(2.0 * attempt)
+                    continue
+                break
+
+        raise RuntimeError(f"Échec OPTCG pour {target}: {last_exc}") from last_exc
+
+
+class EbayBrowseAdapter:
+    """Adaptateur officiel eBay Browse API (optionnel : requiert EBAY_CLIENT_ID + EBAY_CLIENT_SECRET)."""
+
+    name = "ebay_browse"
+
+    def __init__(
+        self,
+        session: requests.Session | None = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
+        client_id: str | None = None,
+        client_secret: str | None = None,
+        marketplace_id: str = "EBAY_FR",
+    ) -> None:
+        self.session = session if session is not None else requests.Session()
+        self.sleep_fn = sleep_fn
+        self.client_id = (client_id if client_id is not None else os.getenv("EBAY_CLIENT_ID", "")).strip()
+        self.client_secret = (
+            client_secret if client_secret is not None else os.getenv("EBAY_CLIENT_SECRET", "")
+        ).strip()
+        self.marketplace_id = os.getenv("EBAY_MARKETPLACE_ID", marketplace_id).strip() or marketplace_id
+        self._token: str | None = None
+
+    def supports(self, item: Item) -> bool:
+        ref = (item.price_source_url_or_id or "").strip().lower()
+        return ref.startswith("ebay:")
+
+    def _get_token(self) -> str | None:
+        if self._token:
+            return self._token
+        if not self.client_id or not self.client_secret:
+            return None
+        resp = self.session.post(
+            "https://api.ebay.com/identity/v1/oauth2/token",
+            auth=(self.client_id, self.client_secret),
+            data={
+                "grant_type": "client_credentials",
+                "scope": "https://api.ebay.com/oauth/api_scope",
+            },
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=15,
+        )
+        resp.raise_for_status()
+        self._token = str(resp.json().get("access_token") or "") or None
+        return self._token
+
+    def fetch(self, item: Item) -> PriceRecord | None:
+        raw = (item.price_source_url_or_id or "").strip()
+        query = raw[len("ebay:") :].strip()
+        if not query:
+            return None
+
+        token = self._get_token()
+        if not token:
+            logger.info("[Prices/eBay] EBAY_CLIENT_ID/SECRET absents — %s ignoré.", item.item_id)
+            return None
+
+        resp = self.session.get(
+            "https://api.ebay.com/buy/browse/v1/item_summary/search",
+            params={"q": query, "limit": "20", "sort": "price"},
+            headers={
+                "Authorization": f"Bearer {token}",
+                "X-EBAY-C-MARKETPLACE-ID": self.marketplace_id,
+            },
+            timeout=15,
+        )
+        resp.raise_for_status()
+        self.sleep_fn(0.3)
+        data = resp.json() or {}
+        summaries = data.get("itemSummaries") or []
+        prices: list[tuple[float, str]] = []
+        for s in summaries:
+            p = s.get("price") or {}
+            if p.get("value"):
+                try:
+                    prices.append((float(p["value"]), str(p.get("currency") or "EUR").upper()))
+                except ValueError:
+                    pass
+        if not prices:
+            return None
+
+        # Médiane des 5 annonces les plus basses pour lisser les accessoires hors-sujet
+        top_low = sorted(prices, key=lambda x: x[0])[:5]
+        mid_price, mid_cur = top_low[len(top_low) // 2]
+        total_listings = int(data.get("total") or len(summaries))
+        return PriceRecord(
+            item_id=item.item_id,
+            source="ebay_browse",
+            currency=mid_cur,
+            price_type="low_ask",
+            price_value=mid_price,
+            active_listings_count=total_listings,
+        )
+
+
 def _check_price_anomaly(
     *,
     item_id: str,
@@ -448,6 +625,8 @@ def collect_prices(
         else [
             ScryfallAdapter(session=session, sleep_fn=sleep_fn),
             TCGdexAdapter(session=session, sleep_fn=sleep_fn),
+            OPTCGAdapter(session=session, sleep_fn=sleep_fn),
+            EbayBrowseAdapter(session=session, sleep_fn=sleep_fn),
         ]
     )
 

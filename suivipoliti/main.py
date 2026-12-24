@@ -10,6 +10,7 @@ from pathlib import Path
 
 from common.types import CollectionResult
 from suivipoliti.src.analyzer import run_analysis
+from suivipoliti.src.collector_bluesky import collect_bluesky_fr
 from suivipoliti.src.collector_press import collect_gnews_rss, collect_press_rss
 from suivipoliti.src.collector_trends import collect_trends_fr
 from suivipoliti.src.collector_wikipedia import collect_wikipedia
@@ -38,7 +39,7 @@ from suivipoliti.src.db import (
 )
 from suivipoliti.src.notifier import write_digest_and_notify
 
-ALL_SOURCES = ("press_rss", "gnews", "wikipedia", "trends", "youtube")
+ALL_SOURCES = ("press_rss", "gnews", "wikipedia", "trends", "youtube", "bluesky")
 
 
 def seed_demo_database(demo_db_path: Path, weeks: int = 8) -> None:
@@ -209,6 +210,12 @@ def main(argv: list[str] | None = None) -> int:
             skip_existing=skip_existing,
         ),
         "youtube": lambda: collect_youtube_fr(
+            db_path=args.db,
+            entities=entities,
+            dry_run=args.dry_run,
+            skip_existing=skip_existing,
+        ),
+        "bluesky": lambda: collect_bluesky_fr(
             db_path=args.db,
             entities=entities,
             dry_run=args.dry_run,

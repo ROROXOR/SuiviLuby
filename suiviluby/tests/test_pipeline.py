@@ -403,3 +403,89 @@ def test_analyzer_html_and_notifier(tmp_path: Path, monkeypatch) -> None:
     # Vérifie que le CLI main.py fonctionne sans erreur en mode --sources none --skip-analyze
     rc = cli_main(["--sources", "none", "--skip-analyze", "--db", str(db_path)])
     assert rc == 0
+
+
+def test_optcg_and_ebay_adapters(tmp_path: Path) -> None:
+    from suiviluby.src.collector_prices import EbayBrowseAdapter, OPTCGAdapter
+    from suiviluby.src.db import Item
+
+    db_path = tmp_path / "optcg_ebay.db"
+    init_db(db_path)
+    sync_items_from_csv(ITEMS_CSV_PATH, db_path)
+
+    def responder(url, **_kwargs):
+        if "frankfurter.app" in url:
+            return _FakeResponse({"rates": {"EUR": 0.9}})
+        if "optcgapi.com" in url:
+            return _FakeResponse(
+                [
+                    {"card_image_id": "OP05-119", "market_price": 20.0},
+                    {"card_image_id": "OP05-119_p2", "market_price": 4000.0},
+                ]
+            )
+        if "api.ebay.com/buy/browse" in url:
+            return _FakeResponse(
+                {
+                    "total": 42,
+                    "itemSummaries": [
+                        {"price": {"value": "100.0", "currency": "EUR"}},
+                        {"price": {"value": "110.0", "currency": "EUR"}},
+                        {"price": {"value": "120.0", "currency": "EUR"}},
+                    ],
+                }
+            )
+        raise AssertionError(f"URL inattendue: {url}")
+
+    class _FakeEbaySession(_FakeSession):
+        def post(self, url, **kwargs):
+            self.posts.append((url, kwargs.get("data") or {}))
+            return _FakeResponse({"access_token": "ebay_tok"})
+
+    sess = _FakeEbaySession(responder)
+    items = [
+        Item(
+            item_id="op_luffy_manga_op05",
+            category="one_piece",
+            name="Luffy Manga OP05-119",
+            price_source_url_or_id="optcg:OP05-119|OP05-119_p2",
+        ),
+        Item(
+            item_id="snk_aj1_lost_found",
+            category="sneakers",
+            name="Air Jordan 1 Lost & Found",
+            price_source_url_or_id="ebay:Jordan 1 Lost and Found",
+        ),
+    ]
+    res = collect_prices(
+        db_path=db_path,
+        items=items,
+        manual_csv_path=tmp_path / "missing.csv",
+        collected_at="2026-12-24",
+        adapters=[
+            OPTCGAdapter(session=sess, sleep_fn=lambda _: None),
+            EbayBrowseAdapter(
+                session=sess,
+                sleep_fn=lambda _: None,
+                client_id="cid",
+                client_secret="csec",
+            ),
+        ],
+        fx_converter=FXConverter(session=sess),
+    )
+    assert res.rows_inserted == 2
+    assert res.failed == 0
+    with get_connection(db_path) as conn:
+        op_row = conn.execute(
+            "SELECT price_value, currency, source FROM price_snapshots WHERE item_id='op_luffy_manga_op05'"
+        ).fetchone()
+        eb_row = conn.execute(
+            "SELECT price_value, active_listings_count, source FROM price_snapshots WHERE item_id='snk_aj1_lost_found'"
+        ).fetchone()
+    # 4000 USD * 0.9 = 3600 EUR
+    assert op_row["source"] == "optcg"
+    assert op_row["currency"] == "EUR"
+    assert op_row["price_value"] == pytest.approx(3600.0)
+    assert eb_row["source"] == "ebay_browse"
+    assert eb_row["price_value"] == pytest.approx(110.0)
+    assert eb_row["active_listings_count"] == 42
+

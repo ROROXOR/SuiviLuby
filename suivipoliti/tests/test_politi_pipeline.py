@@ -385,3 +385,63 @@ def test_daily_wikipedia_and_press_curves_on_day1(tmp_path: Path) -> None:
     assert out.entities_base100_df["wiki_base100"].notna().all()
     assert "wiki_daily" in html_file.read_text(encoding="utf-8")
 
+
+def test_collect_bluesky_fr(tmp_path: Path) -> None:
+    from suivipoliti.src.collector_bluesky import collect_bluesky_fr
+
+    db_path = tmp_path / "bsky.db"
+    init_db(db_path)
+    sync_entities_from_csv(ENTITIES_CSV_PATH, db_path)
+    entities = get_active_entities(db_path, categories=["candidat"])[:1]
+
+    # Sans identifiants -> skip proprement
+    res_skip = collect_bluesky_fr(
+        db_path=db_path,
+        entities=entities,
+        collected_at="2026-12-24",
+        handle="",
+        app_password="",
+    )
+    assert res_skip.skipped == 1
+    assert res_skip.rows_inserted == 0
+
+    class _FakeBskySession(_FakeSession):
+        def post(self, url, **kwargs):
+            self.posts.append((url, kwargs.get("json") or {}))
+            return _FakeResponse(payload={"accessJwt": "jwt_fake"})
+
+    def responder(url, **_kwargs):
+        assert "app.bsky.feed.searchPosts" in url
+        return _FakeResponse(
+            payload={
+                "posts": [
+                    {"likeCount": 12, "repostCount": 4, "replyCount": 2},
+                    {"likeCount": 8, "repostCount": 1, "replyCount": 3},
+                ]
+            }
+        )
+
+    res = collect_bluesky_fr(
+        db_path=db_path,
+        entities=entities,
+        collected_at="2026-12-24",
+        handle="user.bsky.social",
+        app_password="app-password",
+        session=_FakeBskySession(responder),
+        sleep_fn=lambda _: None,
+    )
+    assert res.succeeded == 1
+    assert res.rows_inserted == 4
+    with get_connection(db_path) as conn:
+        metrics = {
+            r["metric_name"]: r["metric_value"]
+            for r in conn.execute(
+                "SELECT metric_name, metric_value FROM attention_snapshots WHERE platform='bluesky'"
+            ).fetchall()
+        }
+    assert metrics["posts_7d"] == 2.0
+    assert metrics["likes_7d"] == 20.0
+    assert metrics["reposts_7d"] == 5.0
+    assert metrics["engagement_7d"] == 30.0
+
+

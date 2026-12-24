@@ -243,7 +243,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
       <div class="methodo-grid">
         <div>
           <h3>Prix &amp; conversion EUR</h3>
-          <p><b>Magic :</b> Scryfall API (USD convertis en EUR via Frankfurter/BCE). <b>Pokémon :</b> TCGdex API (prix tendance Cardmarket EUR). <b>Sneakers / One Piece / Labubu :</b> saisie manuelle (<code>manual_prices.csv</code> ou Streamlit). Alerte anomalie si variation hebdo ≥ ±50 %.</p>
+          <p><b>Magic :</b> Scryfall API · <b>Pokémon :</b> TCGdex API (Cardmarket EUR) · <b>One Piece :</b> OPTCG API (USD convertis en EUR via Frankfurter/BCE). <b>Sneakers / Labubu / Scellé :</b> saisie manuelle (<code>manual_prices.csv</code> / Streamlit) ou eBay Browse API optionnelle. Alerte anomalie si variation hebdo ≥ ±50 %.</p>
         </div>
         <div>
           <h3>Google Trends (paires &amp; ancre 5 marchés)</h3>
