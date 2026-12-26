@@ -1,26 +1,26 @@
 entity_id,category,name,political_family,press_mentions_7d,press_sources_7d,press_delta_4w_pct,gnews_articles_7d,wiki_views_7d,wiki_peak_day_7d,wiki_peak_ratio,wiki_delta_4w_pct,trends_score_fr,trends_delta_4w_pct,youtube_new_videos_7d,youtube_views_7d,bluesky_posts_7d,bluesky_engagement_7d,content_velocity_4w,momentum_signal,press_share_7d_pct
-cand_asselineau,candidat,François Asselineau,souverainiste,0.0,0.0,,18.0,8190.0,1236.0,1.06,,0.0,,50.0,229613.0,,,,STABLE,0.0
-cand_attal,candidat,Gabriel Attal,centre,23.0,12.0,,100.0,10833.0,2337.0,1.51,,7.09,,50.0,31094.0,,,,STABLE,5.54
-cand_bardella,candidat,Jordan Bardella,droite_nationale,8.0,6.0,,100.0,10957.0,1878.0,1.2,,9.91,,50.0,590797.0,,,,STABLE,1.93
-cand_faure,candidat,Olivier Faure,gauche,1.0,1.0,,49.0,1149.0,188.0,1.15,,0.0,,0.0,0.0,,,,STABLE,0.24
-cand_glucksmann,candidat,Raphaël Glucksmann,gauche,76.0,16.0,,100.0,39877.0,7860.0,1.38,,8.2,,50.0,283289.0,,,,STABLE,18.31
-cand_knafo,candidat,Sarah Knafo,droite_nationale,8.0,5.0,,100.0,110643.0,25493.0,1.61,,98.54,,50.0,727536.0,,,,STABLE,1.93
-cand_lepen,candidat,Marine Le Pen,droite_nationale,36.0,12.0,,100.0,19218.0,3225.0,1.17,,68.65,,50.0,167405.0,,,,STABLE,8.67
-cand_lisnard,candidat,David Lisnard,droite,93.0,17.0,,100.0,115102.0,19239.0,1.17,,100.0,,50.0,255213.0,,,,STABLE,22.41
-cand_melenchon,candidat,Jean-Luc Mélenchon,gauche,100.0,19.0,,100.0,34700.0,5674.0,1.14,,2.38,,50.0,383350.0,,,,STABLE,24.1
-cand_philippe,candidat,Édouard Philippe,centre,27.0,12.0,,,7990.0,1284.0,1.12,,2.09,,50.0,296357.0,,,,STABLE,6.51
-cand_retailleau,candidat,Bruno Retailleau,droite,22.0,9.0,,100.0,13443.0,3065.0,1.6,,8.96,,50.0,382998.0,,,,STABLE,5.3
-cand_roussel,candidat,Fabien Roussel,gauche,1.0,1.0,,75.0,5413.0,1672.0,2.16,,4.47,,50.0,302817.0,,,,STABLE,0.24
-cand_tondelier,candidat,Marine Tondelier,gauche,10.0,9.0,,98.0,5868.0,1078.0,1.29,,5.37,,50.0,629440.0,,,,STABLE,2.41
-cand_wauquiez,candidat,Laurent Wauquiez,droite,3.0,3.0,,34.0,2705.0,501.0,1.3,,2.38,,12.0,28150.0,,,,STABLE,0.72
-cand_zemmour,candidat,Éric Zemmour,droite_nationale,7.0,3.0,,100.0,35971.0,7533.0,1.47,,2.69,,50.0,442177.0,,,,STABLE,1.69
-parti_ecologistes,parti,Les Écologistes,gauche,28.0,11.0,,100.0,2973.0,911.0,2.14,,0.0,,50.0,260807.0,,,,STABLE,10.73
-parti_horizons,parti,Horizons,centre,7.0,4.0,,35.0,45.0,12.0,1.87,,0.0,,3.0,75310.0,,,,STABLE,2.68
-parti_lfi,parti,La France insoumise,gauche,100.0,18.0,,100.0,9418.0,1650.0,1.23,,100.0,,50.0,728269.0,,,,STABLE,38.31
-parti_lr,parti,Les Républicains,droite,12.0,7.0,,100.0,5836.0,928.0,1.11,,3.93,,50.0,1422759.0,,,,STABLE,4.6
-parti_pcf,parti,Parti communiste français,gauche,6.0,5.0,,,4295.0,687.0,1.12,,0.0,,50.0,403777.0,,,,STABLE,2.3
-parti_ps,parti,Parti socialiste,gauche,24.0,10.0,,87.0,4110.0,668.0,1.14,,36.13,,50.0,128185.0,,,,STABLE,9.2
-parti_reconquete,parti,Reconquête,droite_nationale,8.0,3.0,,37.0,3937.0,700.0,1.24,,0.0,,15.0,309279.0,,,,STABLE,3.07
-parti_renaissance,parti,Renaissance,centre,1.0,1.0,,69.0,4827.0,824.0,1.19,,3.93,,15.0,72693.0,,,,STABLE,0.38
-parti_rn,parti,Rassemblement national,droite_nationale,75.0,16.0,,100.0,16467.0,4357.0,1.85,,87.95,,50.0,393532.0,,,,STABLE,28.74
-parti_upr,parti,Union populaire républicaine,souverainiste,0.0,0.0,,15.0,1487.0,259.0,1.22,,0.0,,28.0,476029.0,,,,STABLE,0.0
+cand_asselineau,candidat,François Asselineau,souverainiste,0.0,0.0,,18.0,8308.0,1236.0,1.04,,0.0,,50.0,229613.0,,,,STABLE,0.0
+cand_attal,candidat,Gabriel Attal,centre,27.0,12.0,,100.0,11132.0,2337.0,1.47,,7.09,,50.0,31094.0,,,,STABLE,6.15
+cand_bardella,candidat,Jordan Bardella,droite_nationale,9.0,7.0,,100.0,11189.0,1878.0,1.17,,9.91,,50.0,590797.0,,,,STABLE,2.05
+cand_faure,candidat,Olivier Faure,gauche,1.0,1.0,,49.0,1147.0,188.0,1.15,,0.0,,0.0,0.0,,,,STABLE,0.23
+cand_glucksmann,candidat,Raphaël Glucksmann,gauche,79.0,16.0,,100.0,40414.0,7860.0,1.36,,8.2,,50.0,283289.0,,,,STABLE,18.0
+cand_knafo,candidat,Sarah Knafo,droite_nationale,8.0,5.0,,100.0,104084.0,25493.0,1.71,,98.54,,50.0,727536.0,,,,STABLE,1.82
+cand_lepen,candidat,Marine Le Pen,droite_nationale,37.0,12.0,,100.0,18284.0,2989.0,1.14,,68.65,,50.0,167405.0,,,,STABLE,8.43
+cand_lisnard,candidat,David Lisnard,droite,96.0,17.0,,100.0,110470.0,19239.0,1.22,,100.0,,50.0,255213.0,,,,STABLE,21.87
+cand_melenchon,candidat,Jean-Luc Mélenchon,gauche,104.0,20.0,,100.0,36297.0,6074.0,1.17,,2.38,,50.0,383350.0,,,,STABLE,23.69
+cand_philippe,candidat,Édouard Philippe,centre,32.0,12.0,,,7828.0,1284.0,1.15,,2.09,,50.0,296357.0,,,,STABLE,7.29
+cand_retailleau,candidat,Bruno Retailleau,droite,25.0,9.0,,100.0,12465.0,3065.0,1.72,,8.96,,50.0,382998.0,,,,STABLE,5.69
+cand_roussel,candidat,Fabien Roussel,gauche,1.0,1.0,,75.0,5499.0,1672.0,2.13,,4.47,,50.0,302817.0,,,,STABLE,0.23
+cand_tondelier,candidat,Marine Tondelier,gauche,10.0,9.0,,98.0,5693.0,1078.0,1.33,,5.37,,50.0,629440.0,,,,STABLE,2.28
+cand_wauquiez,candidat,Laurent Wauquiez,droite,3.0,3.0,,34.0,2795.0,501.0,1.25,,2.38,,12.0,28150.0,,,,STABLE,0.68
+cand_zemmour,candidat,Éric Zemmour,droite_nationale,7.0,3.0,,100.0,34404.0,7533.0,1.53,,2.69,,50.0,442177.0,,,,STABLE,1.59
+parti_ecologistes,parti,Les Écologistes,gauche,28.0,11.0,,100.0,2971.0,911.0,2.15,,0.0,,50.0,260807.0,,,,STABLE,10.18
+parti_horizons,parti,Horizons,centre,8.0,5.0,,35.0,53.0,12.0,1.58,,0.0,,3.0,75310.0,,,,STABLE,2.91
+parti_lfi,parti,La France insoumise,gauche,106.0,19.0,,100.0,9548.0,1650.0,1.21,,100.0,,50.0,728269.0,,,,STABLE,38.55
+parti_lr,parti,Les Républicains,droite,12.0,7.0,,100.0,5549.0,899.0,1.13,,3.93,,50.0,1422759.0,,,,STABLE,4.36
+parti_pcf,parti,Parti communiste français,gauche,8.0,5.0,,,4279.0,687.0,1.12,,0.0,,50.0,403777.0,,,,STABLE,2.91
+parti_ps,parti,Parti socialiste,gauche,24.0,10.0,,87.0,4011.0,621.0,1.08,,36.13,,50.0,128185.0,,,,STABLE,8.73
+parti_reconquete,parti,Reconquête,droite_nationale,9.0,4.0,,37.0,3667.0,700.0,1.34,,0.0,,15.0,309279.0,,,,STABLE,3.27
+parti_renaissance,parti,Renaissance,centre,4.0,1.0,,69.0,4567.0,705.0,1.08,,3.93,,15.0,72693.0,,,,STABLE,1.45
+parti_rn,parti,Rassemblement national,droite_nationale,76.0,16.0,,100.0,13434.0,2871.0,1.5,,87.95,,50.0,393532.0,,,,STABLE,27.64
+parti_upr,parti,Union populaire républicaine,souverainiste,0.0,0.0,,15.0,1465.0,259.0,1.24,,0.0,,28.0,476029.0,,,,STABLE,0.0
