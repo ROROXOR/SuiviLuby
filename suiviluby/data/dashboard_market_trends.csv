@@ -4,3 +4,8 @@ id,collected_at,category,query,score
 4,2026-12-22,one_piece,One Piece TCG,1.0
 2,2026-12-22,pokemon,Pokemon TCG,5.0
 1,2026-12-22,sneakers,Sneakers,47.0
+10,2026-12-28,labubu,Labubu,5.71
+8,2026-12-28,magic,Magic the Gathering,5.86
+9,2026-12-28,one_piece,One Piece TCG,1.0
+7,2026-12-28,pokemon,Pokemon TCG,7.29
+6,2026-12-28,sneakers,Sneakers,66.43

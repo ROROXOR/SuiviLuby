@@ -1,16 +1,16 @@
 item_id,category,name,tier,latest_price_date,latest_price,currency,price_delta_30d_pct,price_delta_90d_pct,price_vs_peak_90d_pct,trends_score_culture,trends_score_finance,trends_overheating_ratio,youtube_new_videos_7d,youtube_views_7d,content_velocity_4w,reddit_posts_7d,reddit_finance_share_7d,attention_delta_4w_pct,divergence_signal
-lbb_big_into_energy_secret,labubu,Big Into Energy (Secret),hype,,,,,,,27.14,0.0,0.0,4.0,11315.0,,,,,DONNEES_INSUFFISANTES
-lbb_exciting_macaron,labubu,Exciting Macaron (Blind Box),retail_proxy,,,,,,,15.0,0.0,0.0,33.0,838898.0,,,,,DONNEES_INSUFFISANTES
-lbb_fall_in_wild,labubu,Fall in Wild,blue_chip,,,,,,,25.0,0.0,0.0,5.0,1087.0,,,,,DONNEES_INSUFFISANTES
-mtg_sheoldred_apocalypse,magic,"Sheoldred, the Apocalypse",retail_proxy,2026-12-24,89.52,EUR,,,0.0,52.43,0.0,0.0,21.0,58523.0,,,,,NEUTRE
-mtg_the_one_ring,magic,The One Ring,hype,2026-12-24,111.97,EUR,,,0.0,53.0,3.71,0.0687,36.0,28784.0,,,,,NEUTRE
-mtg_underground_sea,magic,Underground Sea,blue_chip,2026-12-24,815.13,EUR,,,-0.25,34.29,0.0,0.0,3.0,4333.0,,,,,NEUTRE
-op_booster_box_op01,one_piece,Booster Box OP-01,hype,,,,,,,0.0,0.0,0.0,50.0,21700.0,,,,,DONNEES_INSUFFISANTES
-op_luffy_manga_op05,one_piece,Luffy Manga OP05-119,blue_chip,2026-12-24,3667.2,EUR,,,0.0,19.43,0.0,0.0,7.0,1090.0,,,,,NEUTRE
-op_shanks_manga_op01,one_piece,Shanks Manga OP01-120,blue_chip,2026-12-24,1435.47,EUR,,,0.0,14.29,0.0,0.0,6.0,1176.0,,,,,NEUTRE
-pkmn_151_charizard_sir,pokemon,Dracaufeu 151 SIR,hype,2026-12-24,303.58,EUR,,,0.0,13.86,15.0,1.0094,7.0,12228.0,,,,,SURCHAUFFE_SPECULATIVE
-pkmn_base_charizard,pokemon,Dracaufeu Set de Base,blue_chip,2026-12-24,372.57,EUR,,,0.0,52.57,4.71,0.0879,50.0,51566.0,,,,,NEUTRE
-pkmn_umbreon_vmax_alt,pokemon,Noctali VMAX Alt,blue_chip,2026-12-24,2043.78,EUR,,,0.0,67.86,52.86,0.7676,30.0,21835.0,,,,,SURCHAUFFE_SPECULATIVE
-snk_aj1_lost_found,sneakers,Air Jordan 1 Lost & Found,blue_chip,,,,,,,43.43,0.0,0.0,6.0,2085.0,,,,,DONNEES_INSUFFISANTES
-snk_asics_kayano14,sneakers,ASICS Gel-Kayano 14,hype,,,,,,,43.14,0.0,0.0,50.0,132231.0,,,,,DONNEES_INSUFFISANTES
-snk_dunk_panda,sneakers,Nike Dunk Low Panda,retail_proxy,,,,,,,21.0,0.0,0.0,29.0,44678.0,,,,,DONNEES_INSUFFISANTES
+lbb_big_into_energy_secret,labubu,Big Into Energy (Secret),hype,,,,,,,24.71,0.0,0.0,3.0,1342.0,-0.8814,,,,NEUTRE
+lbb_exciting_macaron,labubu,Exciting Macaron (Blind Box),retail_proxy,,,,,,,17.57,0.0,0.0,50.0,122598.0,-0.8539,,,,NEUTRE
+lbb_fall_in_wild,labubu,Fall in Wild,blue_chip,,,,,,,60.57,0.0,0.0,1.0,21.0,-0.9807,,,,NEUTRE
+mtg_sheoldred_apocalypse,magic,"Sheoldred, the Apocalypse",retail_proxy,2026-12-28,89.1,EUR,,,-0.47,51.43,0.0,0.0,22.0,46196.0,-0.2106,,,,RETOURNEMENT_POTENTIEL
+mtg_the_one_ring,magic,The One Ring,hype,2026-12-28,114.4,EUR,,,0.0,65.0,4.86,0.0736,47.0,186869.0,5.4921,,,,NEUTRE
+mtg_underground_sea,magic,Underground Sea,blue_chip,2026-12-28,804.99,EUR,,,-1.49,49.0,0.0,0.0,3.0,2081.0,-0.5197,,,,RETOURNEMENT_POTENTIEL
+op_booster_box_op01,one_piece,Booster Box OP-01,hype,,,,,,,0.0,0.0,0.0,50.0,104947.0,3.8363,,,,NEUTRE
+op_luffy_manga_op05,one_piece,Luffy Manga OP05-119,blue_chip,2026-12-28,3661.41,EUR,,,-0.16,13.14,0.0,0.0,20.0,7174.0,5.5817,,,,NEUTRE
+op_shanks_manga_op01,one_piece,Shanks Manga OP01-120,blue_chip,2026-12-28,1433.2,EUR,,,-0.16,0.0,0.0,0.0,7.0,2322.0,0.9745,,,,NEUTRE
+pkmn_151_charizard_sir,pokemon,Dracaufeu 151 SIR,hype,2026-12-28,327.72,EUR,,,0.0,55.86,58.71,1.0325,13.0,202312.0,15.545,,,,SURCHAUFFE_SPECULATIVE
+pkmn_base_charizard,pokemon,Dracaufeu Set de Base,blue_chip,2026-12-28,325.01,EUR,,,-12.77,62.43,4.86,0.0766,50.0,31159.0,-0.3957,,,,NEUTRE
+pkmn_umbreon_vmax_alt,pokemon,Noctali VMAX Alt,blue_chip,2026-12-28,2005.01,EUR,,,-1.9,49.43,50.29,0.9972,34.0,19902.0,-0.0885,,,,SURCHAUFFE_SPECULATIVE
+snk_aj1_lost_found,sneakers,Air Jordan 1 Lost & Found,blue_chip,,,,,,,66.71,0.0,0.0,23.0,19146.0,8.1827,,,,NEUTRE
+snk_asics_kayano14,sneakers,ASICS Gel-Kayano 14,hype,,,,,,,50.57,0.0,0.0,50.0,580766.0,3.3921,,,,NEUTRE
+snk_dunk_panda,sneakers,Nike Dunk Low Panda,retail_proxy,,,,,,,21.0,0.0,0.0,35.0,122664.0,1.7455,,,,NEUTRE
