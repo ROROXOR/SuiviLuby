@@ -3,9 +3,9 @@ cand_attal,bfmtv,BFMTV,3
 cand_attal,cnews,CNews,1
 cand_attal,europe1,Europe 1,1
 cand_attal,leparisien,Le Parisien,1
+cand_bardella,leparisien,Le Parisien,2
 cand_bardella,cnews,CNews,1
 cand_bardella,huffpost,HuffPost FR,1
-cand_bardella,leparisien,Le Parisien,1
 cand_bardella,lexpress,L'Express,1
 cand_bardella,liberation,Libération,1
 cand_faure,lcp,LCP,1
@@ -39,11 +39,12 @@ cand_lepen,franceinfo,Franceinfo,1
 cand_lepen,franceinter_8h20,France Inter (8h20),1
 cand_lepen,lcp,LCP,1
 cand_lisnard,bfmtv,BFMTV,12
-cand_lisnard,leparisien,Le Parisien,7
+cand_lisnard,leparisien,Le Parisien,8
 cand_lisnard,europe1,Europe 1,6
 cand_lisnard,liberation,Libération,4
 cand_lisnard,20minutes,20 Minutes,3
 cand_lisnard,nouvelobs,Le Nouvel Obs,3
+cand_lisnard,valeursactuelles,Valeurs Actuelles,3
 cand_lisnard,cnews,CNews,2
 cand_lisnard,franceinfo,Franceinfo,2
 cand_lisnard,huffpost,HuffPost FR,2
@@ -51,7 +52,6 @@ cand_lisnard,humanite,L'Humanité,2
 cand_lisnard,lefigaro,Le Figaro,2
 cand_lisnard,lexpress,L'Express,2
 cand_lisnard,rfi,RFI,2
-cand_lisnard,valeursactuelles,Valeurs Actuelles,2
 cand_lisnard,lcp,LCP,1
 cand_lisnard,lemonde,Le Monde,1
 cand_lisnard,ouestfrance,Ouest-France,1
@@ -64,6 +64,7 @@ cand_melenchon,leparisien,Le Parisien,4
 cand_melenchon,rfi,RFI,4
 cand_melenchon,20minutes,20 Minutes,3
 cand_melenchon,cnews,CNews,3
+cand_melenchon,franceinfo,Franceinfo,3
 cand_melenchon,lcp,LCP,3
 cand_melenchon,liberation,Libération,3
 cand_melenchon,sudouest,Sud Ouest,2
@@ -88,8 +89,10 @@ cand_retailleau,humanite,L'Humanité,1
 cand_retailleau,lcp,LCP,1
 cand_retailleau,liberation,Libération,1
 cand_retailleau,mediapart,Mediapart,1
-cand_roussel,bfmtv,BFMTV,1
+cand_retailleau,valeursactuelles,Valeurs Actuelles,1
+cand_roussel,bfmtv,BFMTV,2
 cand_roussel,europe1,Europe 1,1
+cand_roussel,franceinfo,Franceinfo,1
 cand_roussel,lcp,LCP,1
 cand_roussel,leparisien,Le Parisien,1
 cand_tondelier,lcp,LCP,2
@@ -104,16 +107,17 @@ parti_ecologistes,nouvelobs,Le Nouvel Obs,1
 parti_horizons,20minutes,20 Minutes,1
 parti_horizons,huffpost,HuffPost FR,1
 parti_lfi,leparisien,Le Parisien,6
+parti_lfi,cnews,CNews,5
 parti_lfi,europe1,Europe 1,5
 parti_lfi,lcp,LCP,5
 parti_lfi,valeursactuelles,Valeurs Actuelles,5
 parti_lfi,bfmtv,BFMTV,4
-parti_lfi,cnews,CNews,4
+parti_lfi,franceinfo,Franceinfo,3
 parti_lfi,huffpost,HuffPost FR,3
 parti_lfi,liberation,Libération,3
 parti_lfi,20minutes,20 Minutes,2
 parti_lfi,france24,France 24,2
-parti_lfi,franceinfo,Franceinfo,2
+parti_lfi,mediapart,Mediapart,2
 parti_lfi,rfi,RFI,2
 parti_lfi,sudouest,Sud Ouest,2
 parti_lfi,lefigaro,Le Figaro,1
@@ -128,6 +132,7 @@ parti_lr,liberation,Libération,1
 parti_lr,mediapart,Mediapart,1
 parti_lr,ouestfrance,Ouest-France,1
 parti_pcf,bfmtv,BFMTV,4
+parti_pcf,franceinfo,Franceinfo,3
 parti_pcf,sudouest,Sud Ouest,3
 parti_pcf,lcp,LCP,2
 parti_pcf,lemonde,Le Monde,2
@@ -135,8 +140,8 @@ parti_pcf,liberation,Libération,2
 parti_pcf,cnews,CNews,1
 parti_pcf,europe1,Europe 1,1
 parti_pcf,france24,France 24,1
-parti_pcf,franceinfo,Franceinfo,1
 parti_pcf,leparisien,Le Parisien,1
+parti_pcf,mediapart,Mediapart,1
 parti_pcf,ouestfrance,Ouest-France,1
 parti_pcf,rfi,RFI,1
 parti_ps,bfmtv,BFMTV,2
@@ -152,17 +157,18 @@ parti_ps,valeursactuelles,Valeurs Actuelles,1
 parti_reconquete,valeursactuelles,Valeurs Actuelles,2
 parti_renaissance,bfmtv,BFMTV,3
 parti_renaissance,europe1,Europe 1,1
+parti_rn,lemonde,Le Monde,4
+parti_rn,liberation,Libération,4
 parti_rn,cnews,CNews,3
 parti_rn,europe1,Europe 1,3
-parti_rn,lemonde,Le Monde,3
-parti_rn,liberation,Libération,3
+parti_rn,franceinfo,Franceinfo,3
+parti_rn,lcp,LCP,3
 parti_rn,bfmtv,BFMTV,2
-parti_rn,franceinfo,Franceinfo,2
-parti_rn,lcp,LCP,2
+parti_rn,humanite,L'Humanité,2
 parti_rn,mediapart,Mediapart,2
 parti_rn,valeursactuelles,Valeurs Actuelles,2
 parti_rn,franceinter_8h20,France Inter (8h20),1
 parti_rn,huffpost,HuffPost FR,1
-parti_rn,humanite,L'Humanité,1
+parti_rn,leparisien,Le Parisien,1
 parti_rn,rfi,RFI,1
 parti_rn,sudouest,Sud Ouest,1
