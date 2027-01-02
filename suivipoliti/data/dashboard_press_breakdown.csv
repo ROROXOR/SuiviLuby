@@ -1,94 +1,92 @@
 entity_id,source_id,source_name,mentions_7d
+cand_attal,20minutes,20 Minutes,1
 cand_attal,bfmtv,BFMTV,1
-cand_attal,cnews,CNews,1
 cand_attal,europe1,Europe 1,1
 cand_attal,huffpost,HuffPost FR,1
 cand_attal,leparisien,Le Parisien,1
 cand_attal,liberation,Libération,1
 cand_bardella,leparisien,Le Parisien,2
 cand_bardella,cnews,CNews,1
-cand_bardella,huffpost,HuffPost FR,1
+cand_bardella,europe1,Europe 1,1
 cand_bardella,lexpress,L'Express,1
 cand_bardella,liberation,Libération,1
+cand_bardella,mediapart,Mediapart,1
 cand_faure,lcp,LCP,1
 cand_glucksmann,bfmtv,BFMTV,6
-cand_glucksmann,leparisien,Le Parisien,3
 cand_glucksmann,20minutes,20 Minutes,2
 cand_glucksmann,franceinfo,Franceinfo,2
-cand_glucksmann,huffpost,HuffPost FR,2
+cand_glucksmann,lcp,LCP,2
+cand_glucksmann,leparisien,Le Parisien,2
 cand_glucksmann,nouvelobs,Le Nouvel Obs,2
 cand_glucksmann,sudouest,Sud Ouest,2
 cand_glucksmann,cnews,CNews,1
 cand_glucksmann,europe1,Europe 1,1
-cand_glucksmann,lcp,LCP,1
-cand_glucksmann,liberation,Libération,1
+cand_glucksmann,huffpost,HuffPost FR,1
 cand_glucksmann,ouestfrance,Ouest-France,1
 cand_glucksmann,valeursactuelles,Valeurs Actuelles,1
 cand_knafo,bfmtv,BFMTV,4
-cand_knafo,leparisien,Le Parisien,2
 cand_knafo,franceinfo,Franceinfo,1
 cand_knafo,huffpost,HuffPost FR,1
+cand_knafo,leparisien,Le Parisien,1
 cand_knafo,valeursactuelles,Valeurs Actuelles,1
 cand_lepen,bfmtv,BFMTV,6
 cand_lepen,cnews,CNews,4
 cand_lepen,valeursactuelles,Valeurs Actuelles,4
-cand_lepen,europe1,Europe 1,2
+cand_lepen,europe1,Europe 1,3
+cand_lepen,lcp,LCP,2
 cand_lepen,liberation,Libération,2
 cand_lepen,rfi,RFI,2
 cand_lepen,franceinfo,Franceinfo,1
 cand_lepen,franceinter_8h20,France Inter (8h20),1
 cand_lepen,huffpost,HuffPost FR,1
-cand_lepen,lcp,LCP,1
 cand_lepen,leparisien,Le Parisien,1
-cand_lisnard,bfmtv,BFMTV,11
-cand_lisnard,europe1,Europe 1,7
-cand_lisnard,leparisien,Le Parisien,7
+cand_lepen,nouvelobs,Le Nouvel Obs,1
+cand_lisnard,bfmtv,BFMTV,12
+cand_lisnard,europe1,Europe 1,6
+cand_lisnard,leparisien,Le Parisien,6
 cand_lisnard,liberation,Libération,5
 cand_lisnard,nouvelobs,Le Nouvel Obs,4
 cand_lisnard,valeursactuelles,Valeurs Actuelles,4
 cand_lisnard,20minutes,20 Minutes,3
+cand_lisnard,cnews,CNews,3
 cand_lisnard,huffpost,HuffPost FR,3
 cand_lisnard,humanite,L'Humanité,3
-cand_lisnard,cnews,CNews,2
-cand_lisnard,franceinfo,Franceinfo,2
-cand_lisnard,lefigaro,Le Figaro,2
 cand_lisnard,lexpress,L'Express,2
 cand_lisnard,rfi,RFI,2
+cand_lisnard,franceinfo,Franceinfo,1
 cand_lisnard,lcp,LCP,1
+cand_lisnard,lefigaro,Le Figaro,1
 cand_lisnard,lemonde,Le Monde,1
 cand_lisnard,sudouest,Sud Ouest,1
-cand_melenchon,bfmtv,BFMTV,11
+cand_melenchon,bfmtv,BFMTV,12
 cand_melenchon,europe1,Europe 1,6
-cand_melenchon,huffpost,HuffPost FR,5
-cand_melenchon,cnews,CNews,4
+cand_melenchon,huffpost,HuffPost FR,4
+cand_melenchon,lcp,LCP,4
 cand_melenchon,leparisien,Le Parisien,4
 cand_melenchon,rfi,RFI,4
 cand_melenchon,valeursactuelles,Valeurs Actuelles,4
 cand_melenchon,20minutes,20 Minutes,3
+cand_melenchon,cnews,CNews,3
 cand_melenchon,franceinfo,Franceinfo,3
-cand_melenchon,lcp,LCP,3
-cand_melenchon,liberation,Libération,3
+cand_melenchon,liberation,Libération,2
 cand_melenchon,sudouest,Sud Ouest,2
-cand_melenchon,lefigaro,Le Figaro,1
 cand_melenchon,lemonde,Le Monde,1
-cand_melenchon,lexpress,L'Express,1
 cand_melenchon,nouvelobs,Le Nouvel Obs,1
 cand_melenchon,ouestfrance,Ouest-France,1
+cand_philippe,europe1,Europe 1,4
 cand_philippe,bfmtv,BFMTV,3
-cand_philippe,cnews,CNews,3
-cand_philippe,europe1,Europe 1,3
-cand_philippe,huffpost,HuffPost FR,1
-cand_philippe,lcp,LCP,1
+cand_philippe,cnews,CNews,2
+cand_philippe,lcp,LCP,2
 cand_philippe,leparisien,Le Parisien,1
-cand_philippe,lexpress,L'Express,1
 cand_philippe,liberation,Libération,1
 cand_retailleau,20minutes,20 Minutes,1
+cand_retailleau,bfmtv,BFMTV,1
+cand_retailleau,cnews,CNews,1
 cand_retailleau,europe1,Europe 1,1
 cand_retailleau,franceinfo,Franceinfo,1
 cand_retailleau,humanite,L'Humanité,1
 cand_retailleau,lcp,LCP,1
 cand_retailleau,leparisien,Le Parisien,1
-cand_retailleau,liberation,Libération,1
 cand_retailleau,mediapart,Mediapart,1
 cand_retailleau,valeursactuelles,Valeurs Actuelles,1
 cand_roussel,bfmtv,BFMTV,2
@@ -100,6 +98,7 @@ cand_roussel,lcp,LCP,1
 cand_roussel,leparisien,Le Parisien,1
 cand_tondelier,lcp,LCP,2
 cand_tondelier,bfmtv,BFMTV,1
+cand_tondelier,europe1,Europe 1,1
 cand_tondelier,nouvelobs,Le Nouvel Obs,1
 cand_zemmour,bfmtv,BFMTV,1
 cand_zemmour,europe1,Europe 1,1
@@ -109,13 +108,12 @@ parti_ecologistes,sudouest,Sud Ouest,2
 parti_ecologistes,20minutes,20 Minutes,1
 parti_ecologistes,nouvelobs,Le Nouvel Obs,1
 parti_horizons,20minutes,20 Minutes,1
-parti_horizons,huffpost,HuffPost FR,1
-parti_lfi,cnews,CNews,7
+parti_lfi,cnews,CNews,6
 parti_lfi,valeursactuelles,Valeurs Actuelles,6
+parti_lfi,europe1,Europe 1,5
 parti_lfi,lcp,LCP,5
-parti_lfi,leparisien,Le Parisien,5
 parti_lfi,bfmtv,BFMTV,4
-parti_lfi,europe1,Europe 1,4
+parti_lfi,leparisien,Le Parisien,4
 parti_lfi,huffpost,HuffPost FR,3
 parti_lfi,sudouest,Sud Ouest,3
 parti_lfi,20minutes,20 Minutes,2
@@ -124,10 +122,9 @@ parti_lfi,liberation,Libération,2
 parti_lfi,mediapart,Mediapart,2
 parti_lfi,rfi,RFI,2
 parti_lfi,france24,France 24,1
-parti_lfi,lefigaro,Le Figaro,1
 parti_lfi,nouvelobs,Le Nouvel Obs,1
 parti_lr,bfmtv,BFMTV,3
-parti_lr,cnews,CNews,1
+parti_lr,cnews,CNews,2
 parti_lr,europe1,Europe 1,1
 parti_lr,humanite,L'Humanité,1
 parti_lr,lcp,LCP,1
@@ -144,15 +141,13 @@ parti_pcf,lemonde,Le Monde,2
 parti_pcf,europe1,Europe 1,1
 parti_pcf,france24,France 24,1
 parti_pcf,leparisien,Le Parisien,1
-parti_pcf,liberation,Libération,1
 parti_pcf,mediapart,Mediapart,1
 parti_pcf,ouestfrance,Ouest-France,1
 parti_pcf,rfi,RFI,1
 parti_ps,bfmtv,BFMTV,3
+parti_ps,lcp,LCP,2
 parti_ps,cnews,CNews,1
 parti_ps,europe1,Europe 1,1
-parti_ps,huffpost,HuffPost FR,1
-parti_ps,lcp,LCP,1
 parti_ps,lemonde,Le Monde,1
 parti_ps,leparisien,Le Parisien,1
 parti_ps,nouvelobs,Le Nouvel Obs,1
@@ -165,18 +160,18 @@ parti_renaissance,bfmtv,BFMTV,1
 parti_renaissance,cnews,CNews,1
 parti_renaissance,leparisien,Le Parisien,1
 parti_rn,europe1,Europe 1,5
+parti_rn,liberation,Libération,5
 parti_rn,cnews,CNews,4
 parti_rn,franceinfo,Franceinfo,4
-parti_rn,lemonde,Le Monde,4
-parti_rn,liberation,Libération,4
 parti_rn,bfmtv,BFMTV,3
 parti_rn,lcp,LCP,3
-parti_rn,humanite,L'Humanité,2
-parti_rn,mediapart,Mediapart,2
+parti_rn,lemonde,Le Monde,3
+parti_rn,mediapart,Mediapart,3
 parti_rn,valeursactuelles,Valeurs Actuelles,2
 parti_rn,20minutes,20 Minutes,1
 parti_rn,franceinter_8h20,France Inter (8h20),1
 parti_rn,huffpost,HuffPost FR,1
+parti_rn,humanite,L'Humanité,1
 parti_rn,leparisien,Le Parisien,1
 parti_rn,rfi,RFI,1
 parti_rn,sudouest,Sud Ouest,1
